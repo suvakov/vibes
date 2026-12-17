@@ -203,11 +203,18 @@
             <p>Fourteen of the seventeen orbits then close to around 10⁻¹⁰ and reproduce the published word exactly.
                 Three do not: <strong>butterfly IV</strong> and the two <strong>yin-yang II</strong> orbits pass within
                 about 10⁻³ of a binary collision, and each such passage multiplies any error enormously. Over a full
-                period the amplification exceeds what double precision can absorb, so their initial conditions are not
-                representable at all — the closure error stalls near 10⁻⁵ no matter how the refinement is done or how
-                tight the integration tolerance is set. Those three are shown with a warning: the motion is real, the
-                shape curve is real, but the tail of the word is not the published one. Every panel reports its closure
-                error, so you can see this for yourself rather than take it on trust.</p>
+                period the amplification exceeds what double precision can absorb, so their initial conditions cannot
+                be pinned down the way the others can. Refining them by several independent routes — single shooting,
+                multiple shooting over dozens of segments, half-period shooting, and an independent check in SciPy —
+                lands them somewhere between 10⁻⁸ and 10⁻⁶ depending on the orbit and the method, and, more tellingly,
+                the routes disagree with one another well above that: the same orbit refined two ways gives initial
+                velocities differing in the sixth decimal, where for the stable orbits every route agrees to ten.
+                At that accuracy the trajectory has
+                already drifted off the true periodic orbit before the period is out, and the word comes back
+                truncated: each repeated block appears once or twice where the paper has three. Those three are shown
+                with a warning — the motion is real three-body motion and the shape curve is a real curve, but it is
+                not quite the published orbit. Every panel reports its own closure error, so you can see which is
+                which rather than take it on trust.</p>
         </div>
     </div>
 

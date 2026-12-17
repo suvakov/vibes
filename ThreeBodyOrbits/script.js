@@ -71,7 +71,7 @@ const ORBITS = [
         paperWord: '(ab)²ABBA(ba)²BAAB', word: 'ababABBAbabaBAAB'
     },
     {
-        name: 'Butterfly IV', group: 'I.B', unstable: true, vx: 0.3501162281921652, vy: 0.07933878562780956, T: 79.47538595206787,
+        name: 'Butterfly IV', group: 'I.B', unstable: true, vx: 0.350112652184384, vy: 0.079340178865995, T: 79.4749659169827,
         paperWord: '((ab)²(AB)²)⁶A((ba)²(BA)²)⁶B',
         word: 'ababABAB'.repeat(6) + 'A' + 'babaBABA'.repeat(6) + 'B'
     },
@@ -94,12 +94,12 @@ const ORBITS = [
         paperWord: '(ab)²(ABA)ba(BAB)', word: 'ababABAbaBAB'
     },
     {
-        name: 'Yin-yang II a', group: 'II.C', unstable: true, vx: 0.41682327729889324, vy: 0.3303330619882933, T: 55.789451405899904,
+        name: 'Yin-yang II a', group: 'II.C', unstable: true, vx: 0.416822131031284, vy: 0.330333298255088, T: 55.7893270656743,
         paperWord: '(abaBAB)³(abaBAbab)(ABAbab)³(AB)²',
         word: 'abaBAB'.repeat(3) + 'abaBAbab' + 'ABAbab'.repeat(3) + 'ABAB'
     },
     {
-        name: 'Yin-yang II b', group: 'II.C', unstable: true, vx: 0.417340597571703, vy: 0.3130997719548036, T: 54.20769445089597,
+        name: 'Yin-yang II b', group: 'II.C', unstable: true, vx: 0.417342876473688, vy: 0.3131001035054, T: 54.2079982129162,
         paperWord: '(abaBAB)³(abaBAbab)(ABAbab)³(AB)²',
         word: 'abaBAB'.repeat(3) + 'abaBAbab' + 'ABAbab'.repeat(3) + 'ABAB'
     }
