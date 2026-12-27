@@ -1,196 +1,592 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Vibes</title>
+  <meta name="description" content="A growing collection of lightweight web apps generated with a variety of LLMs." />
   <style>
     :root {
-      color-scheme: light dark;
+      color-scheme: dark;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+      --bg: #000;
+      --text: #fff;
+      --text-dim: #b4b4b4;
+      --panel-bg: #0c0c0c;
+      --panel-border: #2b2b2b;
+      --scanline: rgba(255, 255, 255, 0.035);
+      --term-opacity: 0.3;
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #fff;
+      --text: #111;
+      --text-dim: #505050;
+      --panel-bg: #fff;
+      --panel-border: #cfcfcf;
+      --scanline: rgba(0, 0, 0, 0.03);
+      --term-opacity: 0.26;
+    }
+
+    * {
+      box-sizing: border-box;
     }
 
     body {
       margin: 0;
       min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at top, #282840, #111119 60%);
-      color: rgba(255, 255, 255, 0.9);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Backdrop: an old terminal where someone is vibe coding. */
+    #terminal {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+      opacity: var(--term-opacity);
+      pointer-events: none;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: repeating-linear-gradient(var(--scanline) 0 1px, transparent 1px 3px);
+    }
+
+    .theme {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      z-index: 1;
+      width: 44px;
+      height: 44px;
+      padding: 11px;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      background: var(--panel-bg);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .theme:hover {
+      border-color: var(--text);
+    }
+
+    .theme:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    .theme svg {
+      display: block;
+      width: 100%;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .moon,
+    [data-theme="light"] .sun {
+      display: none;
+    }
+
+    [data-theme="light"] .moon {
+      display: inline;
     }
 
     main {
-      width: min(90vw, 720px);
-      padding: 3rem 3.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1.8rem;
-      background: rgba(22, 25, 34, 0.8);
-      border-radius: 18px;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-      backdrop-filter: blur(12px);
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: clamp(2rem, 6vw, 4.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+    }
+
+    header {
+      max-width: 40rem;
+      background: var(--bg);
+      box-shadow: 0 0 24px 20px var(--bg);
+      margin-bottom: clamp(1.6rem, 4vw, 2.6rem);
     }
 
     h1 {
-      margin: 0;
-      font-size: clamp(1.8rem, 3vw, 2.4rem);
+      margin: 0 0 0.6rem;
+      font-family: var(--mono);
+      font-size: clamp(2.2rem, 6vw, 3.4rem);
+      line-height: 1.1;
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
 
+    h1::after {
+      content: "";
+      display: inline-block;
+      width: 0.55em;
+      height: 0.8em;
+      margin-left: 0.12em;
+      vertical-align: -0.06em;
+      background: currentColor;
+      animation: blink 1.1s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
+    }
+
     p {
       margin: 0;
-      line-height: 1.6;
-      color: rgba(255, 255, 255, 0.75);
+      color: var(--text-dim);
+      text-wrap: pretty;
+    }
+
+    header a {
+      color: var(--text);
+      text-underline-offset: 0.2em;
     }
 
     ul {
       margin: 0;
       padding: 0;
-      display: grid;
-      gap: 1rem;
       list-style: none;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.1rem;
     }
 
-    a.vibe {
-      display: block;
-      padding: 1.2rem 1.4rem;
-      border-radius: 14px;
-      text-decoration: none;
-      background: rgba(41, 45, 59, 0.85);
+    .latest {
+      grid-column: 1 / -1;
+    }
+
+    /* Each card sets --accent; the drawing picks it up through currentColor. */
+    .vibe {
+      --accent-ink: var(--accent);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
       color: inherit;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+      text-decoration: none;
+      transition: transform 140ms ease, border-color 140ms ease;
     }
 
-    a:hover,
-    a:focus-visible {
-      transform: translateY(-2px);
-      border-color: rgba(255, 255, 255, 0.25);
-      background: rgba(61, 66, 82, 0.95);
+    [data-theme="light"] .vibe {
+      --accent-ink: color-mix(in srgb, var(--accent) 50%, #000);
     }
 
-    .vibe-title {
+    /* The drawings stay on black in both themes, like little screens. */
+    .art {
+      display: block;
+      flex: none;
+      width: 100%;
+      height: 168px;
+      padding: 18px;
+      color: var(--accent);
+      background: #000;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .text {
+      padding: 1.1rem 1.25rem 1.3rem;
+    }
+
+    h2 {
+      margin: 0 0 0.35rem;
       font-size: 1.1rem;
       font-weight: 600;
+      line-height: 1.3;
+      text-wrap: balance;
     }
 
-    .vibe-tagline {
-      margin-top: 0.4rem;
-      font-size: 0.95rem;
-      color: rgba(255, 255, 255, 0.7);
+    .text p {
+      font-size: 0.93rem;
     }
 
-    p {
-      margin-top: 0.5rem;
+    .badge {
+      display: block;
+      margin-bottom: 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent-ink);
+    }
+
+    .vibe:focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 3px;
+    }
+
+    @media (hover: hover) {
+      .vibe:hover {
+        transform: translateY(-3px);
+        border-color: var(--accent-ink);
+      }
+    }
+
+    @media (min-width: 721px) {
+      .latest .vibe {
+        flex-direction: row;
+        align-items: stretch;
+      }
+
+      .latest .art {
+        width: 56%;
+        height: auto;
+        min-height: 220px;
+      }
+
+      .latest .text {
+        align-self: center;
+        padding: 1.6rem 2rem;
+      }
+
+      .latest h2 {
+        font-size: 1.6rem;
+      }
+
+      .latest p {
+        font-size: 1rem;
+      }
+    }
+
+    @media (max-width: 960px) {
+      ul {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Phones: compact rows with the drawing on the left. */
+    @media (max-width: 600px) {
+      ul {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.8rem;
+      }
+
+      li:not(.latest) .vibe {
+        flex-direction: row;
+      }
+
+      li:not(.latest) .art {
+        width: 112px;
+        height: auto;
+        min-height: 112px;
+        padding: 10px;
+      }
+
+      li:not(.latest) .text {
+        flex: 1;
+        min-width: 0;
+        align-self: center;
+        padding: 0.9rem 1rem;
+      }
+
+      .text p {
+        font-size: 0.9rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      h1::after {
+        animation: none;
+      }
+
+      .vibe {
+        transition: none;
+      }
+
+      .vibe:hover {
+        transform: none;
+      }
     }
   </style>
+  <script>try { if (localStorage.getItem('vibes-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}</script>
 </head>
 
 <body>
+  <canvas id="terminal" aria-hidden="true"></canvas>
+  <button class="theme" type="button" aria-label="Switch to dark theme">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <g class="sun"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></g>
+      <path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+    </svg>
+  </button>
   <main>
     <header>
       <h1>Vibes</h1>
-      <p>Growing collection of web vibes. Pick a vibe to start exploring.</p>
-      <p>This gallery showcases the results of playing with large language models and old ideas: lightweight HTML/JS
-        applications generated entirely via few-shot prompting with LLMs (mainly Gemini 2.5 and 3.0).</p>
-      <p>For source code, check out the <a href="https://github.com/suvakov/vibes">GitHub repository</a>.</p>
+      <p>A growing collection of old ideas played out with large language models: lightweight HTML/JS applications
+        generated entirely via few-shot prompting with a variety of LLMs. Source code is on
+        <a href="https://github.com/suvakov/vibes">GitHub</a>.</p>
     </header>
     <ul>
-      <li>
-        <a class="vibe" href="TheCNVColorDilemma/index.html">
-          <div class="vibe-title">The CNV Color Dilemma</div>
-          <div class="vibe-tagline">What color is a missing piece of chromosome, and what color is an extra one? Gemini and Claude
-            went through 291 papers to settle it, and the papers don’t agree.</div>
+      <li class="latest">
+        <a class="vibe" href="TheCNVColorDilemma/index.html" style="--accent: #ff8a90">
+          <svg class="art" viewBox="0 0 320 120" aria-hidden="true"><g fill="#fff" stroke="none" opacity="0.35"><circle cx="8" cy="36.1" r="1.2"/><circle cx="10.6" cy="37.2" r="1.2"/><circle cx="13.1" cy="34.8" r="1.2"/><circle cx="15.7" cy="36.9" r="1.2"/><circle cx="18.3" cy="38.4" r="1.2"/><circle cx="20.9" cy="37.1" r="1.2"/><circle cx="23.4" cy="40.1" r="1.2"/><circle cx="26" cy="33.7" r="1.2"/><circle cx="28.6" cy="36.2" r="1.2"/><circle cx="31.1" cy="34.2" r="1.2"/><circle cx="33.7" cy="34" r="1.2"/><circle cx="36.3" cy="35.5" r="1.2"/><circle cx="38.8" cy="36.6" r="1.2"/><circle cx="41.4" cy="37.1" r="1.2"/><circle cx="44" cy="37.3" r="1.2"/><circle cx="46.5" cy="41.8" r="1.2"/><circle cx="49.1" cy="38.2" r="1.2"/><circle cx="51.7" cy="31.9" r="1.2"/><circle cx="54.3" cy="36.5" r="1.2"/><circle cx="56.8" cy="34.4" r="1.2"/><circle cx="59.4" cy="34.7" r="1.2"/><circle cx="62" cy="39.4" r="1.2"/><circle cx="64.5" cy="35.4" r="1.2"/><circle cx="67.1" cy="30.9" r="1.2"/><circle cx="69.7" cy="36.8" r="1.2"/><circle cx="72.2" cy="35.2" r="1.2"/><circle cx="74.8" cy="32.9" r="1.2"/><circle cx="77.4" cy="33.6" r="1.2"/><circle cx="80" cy="34.4" r="1.2"/><circle cx="82.5" cy="35.9" r="1.2"/><circle cx="141.6" cy="33.7" r="1.2"/><circle cx="144.2" cy="36.4" r="1.2"/><circle cx="146.8" cy="37.7" r="1.2"/><circle cx="149.3" cy="36" r="1.2"/><circle cx="151.9" cy="34.5" r="1.2"/><circle cx="154.5" cy="36.9" r="1.2"/><circle cx="157.1" cy="34.6" r="1.2"/><circle cx="159.6" cy="34.5" r="1.2"/><circle cx="162.2" cy="33.3" r="1.2"/><circle cx="164.8" cy="39.4" r="1.2"/><circle cx="167.3" cy="34.6" r="1.2"/><circle cx="169.9" cy="39" r="1.2"/><circle cx="172.5" cy="37" r="1.2"/><circle cx="175" cy="35.3" r="1.2"/><circle cx="177.6" cy="37.7" r="1.2"/><circle cx="180.2" cy="36.7" r="1.2"/><circle cx="182.8" cy="36.3" r="1.2"/><circle cx="185.3" cy="32.4" r="1.2"/><circle cx="187.9" cy="36.2" r="1.2"/><circle cx="190.5" cy="38.3" r="1.2"/><circle cx="193" cy="37.3" r="1.2"/><circle cx="195.6" cy="38.6" r="1.2"/><circle cx="259.9" cy="36.5" r="1.2"/><circle cx="262.4" cy="33.6" r="1.2"/><circle cx="265" cy="35.7" r="1.2"/><circle cx="267.6" cy="37.1" r="1.2"/><circle cx="270.1" cy="38.7" r="1.2"/><circle cx="272.7" cy="35.7" r="1.2"/><circle cx="275.3" cy="36.2" r="1.2"/><circle cx="277.8" cy="36.9" r="1.2"/><circle cx="280.4" cy="37.5" r="1.2"/><circle cx="283" cy="36.5" r="1.2"/><circle cx="285.6" cy="35.3" r="1.2"/><circle cx="288.1" cy="34.7" r="1.2"/><circle cx="290.7" cy="38.9" r="1.2"/><circle cx="293.3" cy="36.8" r="1.2"/><circle cx="295.8" cy="36.1" r="1.2"/><circle cx="298.4" cy="45" r="1.2"/><circle cx="301" cy="38.3" r="1.2"/><circle cx="303.5" cy="38.2" r="1.2"/><circle cx="306.1" cy="36.4" r="1.2"/><circle cx="308.7" cy="33.4" r="1.2"/><circle cx="311.3" cy="39" r="1.2"/><circle cx="313.8" cy="35.8" r="1.2"/></g><g fill="#ff6b74" stroke="none" opacity="0.95"><circle cx="85.1" cy="48.9" r="1.2"/><circle cx="87.7" cy="50.2" r="1.2"/><circle cx="90.2" cy="54.8" r="1.2"/><circle cx="92.8" cy="47.9" r="1.2"/><circle cx="95.4" cy="47.9" r="1.2"/><circle cx="97.9" cy="49.4" r="1.2"/><circle cx="100.5" cy="52.8" r="1.2"/><circle cx="103.1" cy="48.2" r="1.2"/><circle cx="105.7" cy="53.7" r="1.2"/><circle cx="108.2" cy="46.6" r="1.2"/><circle cx="110.8" cy="47.3" r="1.2"/><circle cx="113.4" cy="49.9" r="1.2"/><circle cx="115.9" cy="47.8" r="1.2"/><circle cx="118.5" cy="48.4" r="1.2"/><circle cx="121.1" cy="51.2" r="1.2"/><circle cx="123.6" cy="51.9" r="1.2"/><circle cx="126.2" cy="50.3" r="1.2"/><circle cx="128.8" cy="49.3" r="1.2"/><circle cx="131.4" cy="53.5" r="1.2"/><circle cx="133.9" cy="51" r="1.2"/><circle cx="136.5" cy="49.4" r="1.2"/><circle cx="139.1" cy="53.2" r="1.2"/></g><g fill="#6ea8ff" stroke="none" opacity="0.95"><circle cx="198.2" cy="25.9" r="1.2"/><circle cx="200.8" cy="23.1" r="1.2"/><circle cx="203.3" cy="27.1" r="1.2"/><circle cx="205.9" cy="18.1" r="1.2"/><circle cx="208.5" cy="21.4" r="1.2"/><circle cx="211" cy="15.4" r="1.2"/><circle cx="213.6" cy="24.1" r="1.2"/><circle cx="216.2" cy="22.2" r="1.2"/><circle cx="218.7" cy="26.4" r="1.2"/><circle cx="221.3" cy="21" r="1.2"/><circle cx="223.9" cy="16.7" r="1.2"/><circle cx="226.4" cy="25.3" r="1.2"/><circle cx="229" cy="18.5" r="1.2"/><circle cx="231.6" cy="18.7" r="1.2"/><circle cx="234.2" cy="21.5" r="1.2"/><circle cx="236.7" cy="23.6" r="1.2"/><circle cx="239.3" cy="20.7" r="1.2"/><circle cx="241.9" cy="22.5" r="1.2"/><circle cx="244.4" cy="17.1" r="1.2"/><circle cx="247" cy="26.5" r="1.2"/><circle cx="249.6" cy="21.8" r="1.2"/><circle cx="252.1" cy="22.3" r="1.2"/><circle cx="254.7" cy="23.5" r="1.2"/><circle cx="257.3" cy="22.4" r="1.2"/></g><g fill="#fff" stroke="none" opacity="0.35"><circle cx="8" cy="92.1" r="1.2"/><circle cx="10.6" cy="94.7" r="1.2"/><circle cx="13.1" cy="94.6" r="1.2"/><circle cx="15.7" cy="92.6" r="1.2"/><circle cx="18.3" cy="92" r="1.2"/><circle cx="20.9" cy="97.5" r="1.2"/><circle cx="23.4" cy="93.5" r="1.2"/><circle cx="26" cy="89.3" r="1.2"/><circle cx="28.6" cy="94" r="1.2"/><circle cx="31.1" cy="92.4" r="1.2"/><circle cx="33.7" cy="92.1" r="1.2"/><circle cx="36.3" cy="93.8" r="1.2"/><circle cx="38.8" cy="92.6" r="1.2"/><circle cx="41.4" cy="97.2" r="1.2"/><circle cx="44" cy="92.5" r="1.2"/><circle cx="46.5" cy="92.7" r="1.2"/><circle cx="49.1" cy="95" r="1.2"/><circle cx="51.7" cy="90.5" r="1.2"/><circle cx="54.3" cy="94.6" r="1.2"/><circle cx="56.8" cy="91.8" r="1.2"/><circle cx="59.4" cy="95.1" r="1.2"/><circle cx="62" cy="89.8" r="1.2"/><circle cx="64.5" cy="93.1" r="1.2"/><circle cx="67.1" cy="87.8" r="1.2"/><circle cx="69.7" cy="90.9" r="1.2"/><circle cx="72.2" cy="92" r="1.2"/><circle cx="74.8" cy="93.3" r="1.2"/><circle cx="77.4" cy="97.1" r="1.2"/><circle cx="80" cy="96.8" r="1.2"/><circle cx="82.5" cy="88.5" r="1.2"/><circle cx="141.6" cy="89.8" r="1.2"/><circle cx="144.2" cy="89.5" r="1.2"/><circle cx="146.8" cy="91.9" r="1.2"/><circle cx="149.3" cy="86" r="1.2"/><circle cx="151.9" cy="92" r="1.2"/><circle cx="154.5" cy="92.2" r="1.2"/><circle cx="157.1" cy="92.4" r="1.2"/><circle cx="159.6" cy="91.8" r="1.2"/><circle cx="162.2" cy="92.9" r="1.2"/><circle cx="164.8" cy="91.1" r="1.2"/><circle cx="167.3" cy="93.7" r="1.2"/><circle cx="169.9" cy="87.8" r="1.2"/><circle cx="172.5" cy="94.4" r="1.2"/><circle cx="175" cy="89.7" r="1.2"/><circle cx="177.6" cy="93.3" r="1.2"/><circle cx="180.2" cy="90.8" r="1.2"/><circle cx="182.8" cy="90.9" r="1.2"/><circle cx="185.3" cy="89.9" r="1.2"/><circle cx="187.9" cy="95.5" r="1.2"/><circle cx="190.5" cy="89.2" r="1.2"/><circle cx="193" cy="88.9" r="1.2"/><circle cx="195.6" cy="92.6" r="1.2"/><circle cx="259.9" cy="94.3" r="1.2"/><circle cx="262.4" cy="89.9" r="1.2"/><circle cx="265" cy="87.3" r="1.2"/><circle cx="267.6" cy="94.1" r="1.2"/><circle cx="270.1" cy="92.2" r="1.2"/><circle cx="272.7" cy="91" r="1.2"/><circle cx="275.3" cy="93.3" r="1.2"/><circle cx="277.8" cy="90.8" r="1.2"/><circle cx="280.4" cy="90.4" r="1.2"/><circle cx="283" cy="96.7" r="1.2"/><circle cx="285.6" cy="87.9" r="1.2"/><circle cx="288.1" cy="94.2" r="1.2"/><circle cx="290.7" cy="94.6" r="1.2"/><circle cx="293.3" cy="96.6" r="1.2"/><circle cx="295.8" cy="92.7" r="1.2"/><circle cx="298.4" cy="93.3" r="1.2"/><circle cx="301" cy="89.6" r="1.2"/><circle cx="303.5" cy="92.1" r="1.2"/><circle cx="306.1" cy="86.6" r="1.2"/><circle cx="308.7" cy="90.5" r="1.2"/><circle cx="311.3" cy="91.9" r="1.2"/><circle cx="313.8" cy="91.7" r="1.2"/></g><g fill="#6ea8ff" stroke="none" opacity="0.95"><circle cx="85.1" cy="104" r="1.2"/><circle cx="87.7" cy="109.3" r="1.2"/><circle cx="90.2" cy="107.1" r="1.2"/><circle cx="92.8" cy="102.4" r="1.2"/><circle cx="95.4" cy="107.3" r="1.2"/><circle cx="97.9" cy="103.1" r="1.2"/><circle cx="100.5" cy="103.8" r="1.2"/><circle cx="103.1" cy="102.7" r="1.2"/><circle cx="105.7" cy="105.3" r="1.2"/><circle cx="108.2" cy="111.8" r="1.2"/><circle cx="110.8" cy="107" r="1.2"/><circle cx="113.4" cy="105.7" r="1.2"/><circle cx="115.9" cy="112.5" r="1.2"/><circle cx="118.5" cy="104.8" r="1.2"/><circle cx="121.1" cy="105.6" r="1.2"/><circle cx="123.6" cy="105.3" r="1.2"/><circle cx="126.2" cy="107.1" r="1.2"/><circle cx="128.8" cy="105.2" r="1.2"/><circle cx="131.4" cy="109.8" r="1.2"/><circle cx="133.9" cy="105.2" r="1.2"/><circle cx="136.5" cy="107.5" r="1.2"/><circle cx="139.1" cy="106.6" r="1.2"/></g><g fill="#ff6b74" stroke="none" opacity="0.95"><circle cx="198.2" cy="78.7" r="1.2"/><circle cx="200.8" cy="78.1" r="1.2"/><circle cx="203.3" cy="75.5" r="1.2"/><circle cx="205.9" cy="76.3" r="1.2"/><circle cx="208.5" cy="80.3" r="1.2"/><circle cx="211" cy="75.3" r="1.2"/><circle cx="213.6" cy="79.6" r="1.2"/><circle cx="216.2" cy="79.9" r="1.2"/><circle cx="218.7" cy="78.3" r="1.2"/><circle cx="221.3" cy="74.9" r="1.2"/><circle cx="223.9" cy="82.9" r="1.2"/><circle cx="226.4" cy="78.3" r="1.2"/><circle cx="229" cy="78.5" r="1.2"/><circle cx="231.6" cy="77" r="1.2"/><circle cx="234.2" cy="75.5" r="1.2"/><circle cx="236.7" cy="77.3" r="1.2"/><circle cx="239.3" cy="78.5" r="1.2"/><circle cx="241.9" cy="75.8" r="1.2"/><circle cx="244.4" cy="78.3" r="1.2"/><circle cx="247" cy="81" r="1.2"/><circle cx="249.6" cy="79.1" r="1.2"/><circle cx="252.1" cy="77.8" r="1.2"/><circle cx="254.7" cy="80.7" r="1.2"/><circle cx="257.3" cy="80.4" r="1.2"/></g></svg>
+          <div class="text">
+            <span class="badge">Latest</span>
+            <h2>The CNV Color Dilemma</h2>
+            <p>What color is a missing piece of chromosome, and what color is an extra one? Gemini and Claude went through 291 papers to settle it, and the papers don’t agree.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="CoffeeCupNavigation/index.html">
-          <div class="vibe-title">Coffee Cup Navigation</div>
-          <div class="vibe-tagline">Which way should the sip hole point while you walk or drive? A live slosh simulation
-            of a full, lidded paper cup hunts for the bearing that spills the least coffee.</div>
+        <a class="vibe" href="CoffeeCupNavigation/index.html" style="--accent: #e3a35a">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><circle cx="80" cy="60" r="46"/><circle cx="80" cy="60" r="39" opacity="0.45"/><path d="M131 60L138 60" opacity="0.5"/><path d="M129.3 73.2L133.1 74.2" opacity="0.5"/><path d="M124.2 85.5L127.6 87.5" opacity="0.5"/><path d="M116.1 96.1L118.9 98.9" opacity="0.5"/><path d="M105.5 104.2L107.5 107.6" opacity="0.5"/><path d="M93.2 109.3L94.2 113.1" opacity="0.5"/><path d="M80 111L80 118" opacity="0.5"/><path d="M66.8 109.3L65.8 113.1" opacity="0.5"/><path d="M54.5 104.2L52.5 107.6" opacity="0.5"/><path d="M43.9 96.1L41.1 98.9" opacity="0.5"/><path d="M35.8 85.5L32.4 87.5" opacity="0.5"/><path d="M30.7 73.2L26.9 74.2" opacity="0.5"/><path d="M29 60L22 60" opacity="0.5"/><path d="M30.7 46.8L26.9 45.8" opacity="0.5"/><path d="M35.8 34.5L32.4 32.5" opacity="0.5"/><path d="M43.9 23.9L41.1 21.1" opacity="0.5"/><path d="M54.5 15.8L52.5 12.4" opacity="0.5"/><path d="M66.8 10.7L65.8 6.9" opacity="0.5"/><path d="M80 9L80 2" opacity="0.5"/><path d="M93.2 10.7L94.2 6.9" opacity="0.5"/><path d="M105.5 15.8L107.5 12.4" opacity="0.5"/><path d="M116.1 23.9L118.9 21.1" opacity="0.5"/><path d="M124.2 34.5L127.6 32.5" opacity="0.5"/><path d="M129.3 46.8L133.1 45.8" opacity="0.5"/><path d="M50 66q7.5-8 15 0t15 0t15 0t15 0" opacity=".7"/><path d="M56 78q6-6 12 0t12 0t12 0t12 0" opacity=".35"/><ellipse cx="96.1" cy="35.9" rx="7" ry="3.5" transform="rotate(33.8 96.1 35.9)" fill="currentColor"/></svg>
+          <div class="text">
+            <h2>Coffee Cup Navigation</h2>
+            <p>Which way should the sip hole point while you walk or drive? A live slosh simulation hunts for the bearing that spills the least coffee.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="ClassicalQuarks/index.html">
-          <div class="vibe-title">Classical Quarks</div>
-          <div class="vibe-tagline">Quarks dragged around by QCD flux tubes under Newton's second law — the potential
-            is the length of the shortest colour-singlet string network, a Y through the Fermat point for a baryon and
-            a double-Y for a tetraquark, with every rival topology competing to take over. Run a meson, a deuteron, or
-            a ten-quark plasma recombining into hadrons.</div>
+        <a class="vibe" href="ClassicalQuarks/index.html" style="--accent: #ffc46b">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><g stroke-width="9" opacity="0.12"><path d="M81 68L80 16"/><path d="M81 68L38 98"/><path d="M81 68L126 92"/></g><g stroke-width="5" opacity="0.25"><path d="M81 68L80 16"/><path d="M81 68L38 98"/><path d="M81 68L126 92"/></g><g stroke-width="1.6" opacity="1"><path d="M81 68L80 16"/><path d="M81 68L38 98"/><path d="M81 68L126 92"/></g><circle cx="80" cy="16" r="13" fill="#ff6b74" stroke="none" opacity="0.18"/><circle cx="80" cy="16" r="7" fill="#ff6b74" stroke="none"/><circle cx="38" cy="98" r="13" fill="#6fe39a" stroke="none" opacity="0.18"/><circle cx="38" cy="98" r="7" fill="#6fe39a" stroke="none"/><circle cx="126" cy="92" r="13" fill="#6ea8ff" stroke="none" opacity="0.18"/><circle cx="126" cy="92" r="7" fill="#6ea8ff" stroke="none"/></svg>
+          <div class="text">
+            <h2>Classical Quarks</h2>
+            <p>Quarks dragged around by QCD flux tubes under Newton’s second law. Run a meson, a deuteron, or a ten-quark plasma recombining into hadrons.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="ThreeBodyOrbits/index.html">
-          <div class="vibe-title">Three-Body Orbits</div>
-          <div class="vibe-tagline">Periodic solutions of the Newtonian three-body problem, shown at once in real
-            space, on the shape sphere in 3D, and on its Mercator map — with the topological word each orbit
-            spells out.</div>
+        <a class="vibe" href="ThreeBodyOrbits/index.html" style="--accent: #7fe0ff">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><path d="M136.3 81.4L137.8 78.9L139.2 76.4L140.2 73.9L141.1 71.3L141.8 68.7L142.2 66.1L142.6 63.5L142.7 60.9L142.7 58.3L142.5 55.7L142.1 53.1L141.6 50.5L140.8 47.9L139.9 45.3L138.7 42.7L137.3 40.2L135.7 37.8L133.7 35.5L131.5 33.4L128.9 31.5L125.9 30L122.7 29L119.1 28.5L115.3 28.7L111.3 29.6L107.3 31.3L103.2 33.7L99.3 36.8L95.4 40.4L91.7 44.5L88.1 49L84.6 53.6L81.1 58.4L77.7 63.2L74.3 68L70.7 72.5L67.1 76.9L63.3 80.8L59.4 84.3L55.4 87.2L51.3 89.3L47.3 90.8L43.4 91.4L39.7 91.4L36.2 90.7L33.1 89.5L30.2 87.9L27.8 85.9L25.6 83.7L23.7 81.4L22.2 78.9L20.8 76.4L19.8 73.9L18.9 71.3L18.2 68.7L17.8 66.1L17.4 63.5L17.3 60.9L17.3 58.3L17.5 55.7L17.9 53.1L18.4 50.5L19.2 47.9L20.1 45.3L21.3 42.7L22.7 40.2L24.3 37.8L26.3 35.5L28.5 33.4L31.1 31.5L34.1 30L37.3 29L40.9 28.5L44.7 28.7L48.7 29.6L52.7 31.3L56.8 33.7L60.7 36.8L64.6 40.4L68.3 44.5L71.9 49L75.4 53.6L78.9 58.4L82.3 63.2L85.7 68L89.3 72.5L92.9 76.9L96.7 80.8L100.6 84.3L104.6 87.2L108.7 89.3L112.7 90.8L116.6 91.4L120.3 91.4L123.8 90.7L126.9 89.5L129.8 87.9L132.2 85.9L134.4 83.7Z" opacity="0.75"/><circle cx="142.2" cy="66.5" r="11" fill="#ff6b74" stroke="none" opacity="0.2"/><circle cx="142.2" cy="66.5" r="5.5" fill="#ff6b74" stroke="none"/><circle cx="39.1" cy="28.7" r="11" fill="#ffd166" stroke="none" opacity="0.2"/><circle cx="39.1" cy="28.7" r="5.5" fill="#ffd166" stroke="none"/><circle cx="58.8" cy="84.8" r="11" fill="#5ee7df" stroke="none" opacity="0.2"/><circle cx="58.8" cy="84.8" r="5.5" fill="#5ee7df" stroke="none"/></svg>
+          <div class="text">
+            <h2>Three-Body Orbits</h2>
+            <p>Periodic solutions of the Newtonian three-body problem, shown in real space, on the shape sphere, and on its Mercator map.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="MobiusOnCurve/index.html">
-          <div class="vibe-title">Möbius on a Curve</div>
-          <div class="vibe-tagline">Draw a closed curve and watch the Möbius band of its point pairs rise above it —
-            Vaughan's construction from the inscribed rectangle problem.</div>
+        <a class="vibe" href="MobiusOnCurve/index.html" style="--accent: #b79bff">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><path d="M143.9 60L143.6 61.8L142.8 63.5L141.4 65.2L139.5 66.8L137.1 68.3L134.3 69.7L130.9 71L127.2 72.1L123.1 73.1L118.7 73.9L114 74.5L109 74.9L103.9 75.1L98.6 75.1L93.3 74.9L88 74.5L82.6 73.9L77.4 73L72.3 72L67.4 70.8L62.7 69.4L58.2 67.9L54.1 66.3L50.3 64.5L46.8 62.6L43.8 60.6L41.1 58.6L38.9 56.5L37.1 54.4L35.7 52.3L34.7 50.2L34.2 48.1L34.1 46.1L34.3 44.2L35 42.4L36 40.6L37.4 39L39.1 37.5L41 36.1L43.2 34.9L45.7 33.9L48.3 33L51.1 32.3L54 31.7L57.1 31.3L60.1 31.1L63.3 31L66.4 31.1L69.5 31.4L72.6 31.8L75.6 32.4L78.6 33.1L81.4 33.9L84.1 34.8L86.7 35.9L89.2 37.1L91.5 38.3L93.6 39.7L95.6 41.1L97.4 42.6L99.1 44.2L100.6 45.8L101.9 47.5L103 49.2L103.9 51L104.7 52.7L105.3 54.5L105.8 56.3L106 58.2L106.1 60L106 61.8L105.8 63.7L105.3 65.5L104.7 67.3L103.9 69L103 70.8L101.9 72.5L100.6 74.2L99.1 75.8L97.4 77.4L95.6 78.9L93.6 80.3L91.5 81.7L89.2 82.9L86.7 84.1L84.1 85.2L81.4 86.1L78.6 86.9L75.6 87.6L72.6 88.2L69.5 88.6L66.4 88.9L63.3 89L60.1 88.9L57.1 88.7L54 88.3L51.1 87.7L48.3 87L45.7 86.1L43.2 85.1L41 83.9L39.1 82.5L37.4 81L36 79.4L35 77.6L34.3 75.8L34.1 73.9L34.2 71.9L34.7 69.8L35.7 67.7L37.1 65.6L38.9 63.5L41.1 61.4L43.8 59.4L46.8 57.4L50.3 55.5L54.1 53.7L58.2 52.1L62.7 50.6L67.4 49.2L72.3 48L77.4 47L82.6 46.1L88 45.5L93.3 45.1L98.6 44.9L103.9 44.9L109 45.1L114 45.5L118.7 46.1L123.1 46.9L127.2 47.9L130.9 49L134.3 50.3L137.1 51.7L139.5 53.2L141.4 54.8L142.8 56.5L143.6 58.2Z"/><g opacity=".4"><path d="M106.1 60L143.9 60"/><path d="M105.9 62.9L143.2 62.8"/><path d="M105.2 65.8L141.1 65.5"/><path d="M104.1 68.6L137.7 68"/><path d="M102.6 71.4L133.1 70.2"/><path d="M100.6 74.1L127.4 72.1"/><path d="M98.2 76.7L120.7 73.6"/><path d="M95.4 79.1L113.3 74.6"/><path d="M92.1 81.3L105.3 75.1"/><path d="M88.4 83.3L96.9 75.1"/><path d="M84.4 85.1L88.4 74.5"/><path d="M80 86.5L80 73.5"/><path d="M75.4 87.7L71.8 71.9"/><path d="M70.5 88.5L64.1 69.9"/><path d="M65.6 88.9L57.1 67.5"/><path d="M60.6 88.9L50.8 64.7"/><path d="M55.7 88.5L45.4 61.7"/><path d="M51 87.7L41 58.5"/><path d="M46.6 86.5L37.7 55.2"/><path d="M42.7 84.8L35.4 51.8"/><path d="M39.4 82.8L34.2 48.5"/><path d="M36.8 80.4L34.1 45.3"/><path d="M35 77.6L35 42.4"/><path d="M34.1 74.7L36.8 39.6"/><path d="M34.2 71.5L39.4 37.2"/><path d="M35.4 68.2L42.7 35.2"/><path d="M37.7 64.8L46.6 33.5"/><path d="M41 61.5L51 32.3"/><path d="M45.4 58.3L55.7 31.5"/><path d="M50.8 55.3L60.6 31.1"/><path d="M57.1 52.5L65.6 31.1"/><path d="M64.1 50.1L70.5 31.5"/><path d="M71.8 48.1L75.4 32.3"/><path d="M80 46.5L80 33.5"/><path d="M88.4 45.5L84.4 34.9"/><path d="M96.9 44.9L88.4 36.7"/><path d="M105.3 44.9L92.1 38.7"/><path d="M113.3 45.4L95.4 40.9"/><path d="M120.7 46.4L98.2 43.3"/><path d="M127.4 47.9L100.6 45.9"/><path d="M133.1 49.8L102.6 48.6"/><path d="M137.7 52L104.1 51.4"/><path d="M141.1 54.5L105.2 54.2"/><path d="M143.2 57.2L105.9 57.1"/></g></svg>
+          <div class="text">
+            <h2>Möbius on a Curve</h2>
+            <p>Draw a closed curve and watch the Möbius band of its point pairs rise above it: Vaughan’s construction from the inscribed rectangle problem.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="MagnetsOnGrid/index.html">
-          <div class="vibe-title">Magnets on a Grid</div>
-          <div class="vibe-tagline">Magnetic dipoles on a lattice relaxing under dipole–dipole torques, with live field
-            visualization.</div>
+        <a class="vibe" href="MagnetsOnGrid/index.html" style="--accent: #7aa2ff">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><g stroke-width="4"><path d="M22.5 25.5L18.5 18" stroke="#6ea8ff"/><path d="M22.5 25.5L26.5 33" stroke="#ff6b74"/><path d="M22.5 48.5L14.7 45.2" stroke="#6ea8ff"/><path d="M22.5 48.5L30.3 51.8" stroke="#ff6b74"/><path d="M22.5 71.5L14.7 74.8" stroke="#6ea8ff"/><path d="M22.5 71.5L30.3 68.2" stroke="#ff6b74"/><path d="M22.5 94.5L18.5 102" stroke="#6ea8ff"/><path d="M22.5 94.5L26.5 87" stroke="#ff6b74"/><path d="M45.5 25.5L45.5 17" stroke="#6ea8ff"/><path d="M45.5 25.5L45.5 34" stroke="#ff6b74"/><path d="M45.5 48.5L38.7 43.4" stroke="#6ea8ff"/><path d="M45.5 48.5L52.3 53.6" stroke="#ff6b74"/><path d="M45.5 71.5L38.7 76.6" stroke="#6ea8ff"/><path d="M45.5 71.5L52.3 66.4" stroke="#ff6b74"/><path d="M45.5 94.5L45.5 103" stroke="#6ea8ff"/><path d="M45.5 94.5L45.5 86" stroke="#ff6b74"/><path d="M68.5 25.5L75.3 20.4" stroke="#6ea8ff"/><path d="M68.5 25.5L61.7 30.6" stroke="#ff6b74"/><path d="M68.5 48.5L68.5 40" stroke="#6ea8ff"/><path d="M68.5 48.5L68.5 57" stroke="#ff6b74"/><path d="M68.5 71.5L68.5 80" stroke="#6ea8ff"/><path d="M68.5 71.5L68.5 63" stroke="#ff6b74"/><path d="M68.5 94.5L75.3 99.6" stroke="#6ea8ff"/><path d="M68.5 94.5L61.7 89.4" stroke="#ff6b74"/><path d="M91.5 25.5L98.3 30.6" stroke="#6ea8ff"/><path d="M91.5 25.5L84.7 20.4" stroke="#ff6b74"/><path d="M91.5 48.5L91.5 57" stroke="#6ea8ff"/><path d="M91.5 48.5L91.5 40" stroke="#ff6b74"/><path d="M91.5 71.5L91.5 63" stroke="#6ea8ff"/><path d="M91.5 71.5L91.5 80" stroke="#ff6b74"/><path d="M91.5 94.5L98.3 89.4" stroke="#6ea8ff"/><path d="M91.5 94.5L84.7 99.6" stroke="#ff6b74"/><path d="M114.5 25.5L114.5 34" stroke="#6ea8ff"/><path d="M114.5 25.5L114.5 17" stroke="#ff6b74"/><path d="M114.5 48.5L107.7 53.6" stroke="#6ea8ff"/><path d="M114.5 48.5L121.3 43.4" stroke="#ff6b74"/><path d="M114.5 71.5L107.7 66.4" stroke="#6ea8ff"/><path d="M114.5 71.5L121.3 76.6" stroke="#ff6b74"/><path d="M114.5 94.5L114.5 86" stroke="#6ea8ff"/><path d="M114.5 94.5L114.5 103" stroke="#ff6b74"/><path d="M137.5 25.5L133.5 33" stroke="#6ea8ff"/><path d="M137.5 25.5L141.5 18" stroke="#ff6b74"/><path d="M137.5 48.5L129.7 51.8" stroke="#6ea8ff"/><path d="M137.5 48.5L145.3 45.2" stroke="#ff6b74"/><path d="M137.5 71.5L129.7 68.2" stroke="#6ea8ff"/><path d="M137.5 71.5L145.3 74.8" stroke="#ff6b74"/><path d="M137.5 94.5L133.5 87" stroke="#6ea8ff"/><path d="M137.5 94.5L141.5 102" stroke="#ff6b74"/></g></svg>
+          <div class="text">
+            <h2>Magnets on a Grid</h2>
+            <p>Magnetic dipoles on a lattice relaxing under dipole–dipole torques, with live field visualization.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="AlzheimerMortalityByOccupation/index.html">
-          <div class="vibe-title">Alzheimer's Mortality by Occupation</div>
-          <div class="vibe-tagline">Analysis of 2020-2022 US Mortality Records showing the impact of Alzheimer's across different occupations.</div>
+        <a class="vibe" href="AlzheimerMortalityByOccupation/index.html" style="--accent: #6fd3b5">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><rect x="24" y="14" width="112" height="9" rx="3" fill="currentColor" stroke="none" opacity="1"/><rect x="24" y="30" width="94" height="9" rx="3" fill="currentColor" stroke="none" opacity="0.9"/><rect x="24" y="46" width="81" height="9" rx="3" fill="currentColor" stroke="none" opacity="0.7"/><rect x="24" y="62" width="66" height="9" rx="3" fill="currentColor" stroke="none" opacity="0.6"/><rect x="24" y="78" width="48" height="9" rx="3" fill="currentColor" stroke="none" opacity="0.5"/><rect x="24" y="94" width="30" height="9" rx="3" fill="currentColor" stroke="none" opacity="0.3"/><path d="M24 8L24 112" opacity="0.5"/></svg>
+          <div class="text">
+            <h2>Alzheimer’s Mortality by Occupation</h2>
+            <p>Analysis of 2020–2022 US mortality records showing the impact of Alzheimer’s across different occupations.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="3DFactorizationDiagrams/index.html">
-          <div class="vibe-title">3D Factorization Diagrams</div>
-          <div class="vibe-tagline">Recursive visualization of prime factors using Coulomb repulsion on spheres.</div>
+        <a class="vibe" href="3DFactorizationDiagrams/index.html" style="--accent: #ffd166">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><circle cx="80" cy="21" r="6.2" fill="#ff6b74" stroke="none" opacity="0.9"/><circle cx="93.3" cy="30.7" r="6.2" fill="#ff6b74" stroke="none" opacity="0.9"/><circle cx="88.2" cy="46.3" r="6.2" fill="#ff6b74" stroke="none" opacity="0.9"/><circle cx="71.8" cy="46.3" r="6.2" fill="#ff6b74" stroke="none" opacity="0.9"/><circle cx="66.7" cy="30.7" r="6.2" fill="#ff6b74" stroke="none" opacity="0.9"/><circle cx="119" cy="88.5" r="6.2" fill="#ffd166" stroke="none" opacity="0.9"/><circle cx="103.9" cy="95.2" r="6.2" fill="#ffd166" stroke="none" opacity="0.9"/><circle cx="92.9" cy="83" r="6.2" fill="#ffd166" stroke="none" opacity="0.9"/><circle cx="101.2" cy="68.7" r="6.2" fill="#ffd166" stroke="none" opacity="0.9"/><circle cx="117.3" cy="72.1" r="6.2" fill="#ffd166" stroke="none" opacity="0.9"/><circle cx="41" cy="88.5" r="6.2" fill="#5ee7df" stroke="none" opacity="0.9"/><circle cx="42.7" cy="72.1" r="6.2" fill="#5ee7df" stroke="none" opacity="0.9"/><circle cx="58.8" cy="68.7" r="6.2" fill="#5ee7df" stroke="none" opacity="0.9"/><circle cx="67.1" cy="83" r="6.2" fill="#5ee7df" stroke="none" opacity="0.9"/><circle cx="56.1" cy="95.2" r="6.2" fill="#5ee7df" stroke="none" opacity="0.9"/></svg>
+          <div class="text">
+            <h2>3D Factorization Diagrams</h2>
+            <p>Recursive visualization of prime factors using Coulomb repulsion on spheres.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="ThomsonProblem/index.html">
-          <div class="vibe-title">Thomson Problem</div>
-          <div class="vibe-tagline">Find the minimum energy configuration of electrons on a sphere.</div>
+        <a class="vibe" href="ThomsonProblem/index.html" style="--accent: #959bff">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><circle cx="80" cy="60" r="48" opacity="0.35"/><path d="M108.9 98.4L102.5 69.7" opacity="0.6"/><path d="M127.2 51.3L102.5 69.7" opacity="0.6"/><path d="M127.2 51.3L108.9 98.4" opacity="0.6"/><path d="M65.8 97.7L108.9 98.4" opacity="0.18"/><path d="M95.4 21.6L127.2 51.3" opacity="0.18"/><path d="M55.5 51.3L102.5 69.7" opacity="0.6"/><path d="M94.2 22.3L102.5 69.7" opacity="0.6"/><path d="M94.2 22.3L127.2 51.3" opacity="0.6"/><path d="M94.2 22.3L95.4 21.6" opacity="0.6"/><path d="M94.2 22.3L55.5 51.3" opacity="0.6"/><path d="M64.6 98.4L102.5 69.7" opacity="0.6"/><path d="M64.6 98.4L108.9 98.4" opacity="0.6"/><path d="M64.6 98.4L65.8 97.7" opacity="0.18"/><path d="M64.6 98.4L55.5 51.3" opacity="0.6"/><path d="M104.5 68.7L108.9 98.4" opacity="0.18"/><path d="M104.5 68.7L127.2 51.3" opacity="0.18"/><path d="M104.5 68.7L65.8 97.7" opacity="0.18"/><path d="M104.5 68.7L95.4 21.6" opacity="0.18"/><path d="M57.5 50.3L65.8 97.7" opacity="0.18"/><path d="M57.5 50.3L95.4 21.6" opacity="0.18"/><path d="M57.5 50.3L104.5 68.7" opacity="0.18"/><path d="M51.1 21.6L95.4 21.6" opacity="0.18"/><path d="M51.1 21.6L55.5 51.3" opacity="0.6"/><path d="M51.1 21.6L94.2 22.3" opacity="0.6"/><path d="M51.1 21.6L57.5 50.3" opacity="0.18"/><path d="M32.8 68.7L65.8 97.7" opacity="0.18"/><path d="M32.8 68.7L55.5 51.3" opacity="0.6"/><path d="M32.8 68.7L64.6 98.4" opacity="0.6"/><path d="M32.8 68.7L57.5 50.3" opacity="0.18"/><path d="M32.8 68.7L51.1 21.6" opacity="0.18"/><circle cx="57.5" cy="50.3" r="3" fill="#3d4470" stroke="none"/><circle cx="104.5" cy="68.7" r="3" fill="#3d4470" stroke="none"/><circle cx="65.8" cy="97.7" r="3" fill="#3d4470" stroke="none"/><circle cx="95.4" cy="21.6" r="3" fill="#3d4470" stroke="none"/><circle cx="32.8" cy="68.7" r="3" fill="#3d4470" stroke="none"/><circle cx="51.1" cy="21.6" r="3" fill="#3d4470" stroke="none"/><circle cx="108.9" cy="98.4" r="4.6" fill="currentColor" stroke="none"/><circle cx="127.2" cy="51.3" r="4.6" fill="currentColor" stroke="none"/><circle cx="64.6" cy="98.4" r="4.6" fill="currentColor" stroke="none"/><circle cx="94.2" cy="22.3" r="4.6" fill="currentColor" stroke="none"/><circle cx="55.5" cy="51.3" r="4.6" fill="currentColor" stroke="none"/><circle cx="102.5" cy="69.7" r="4.6" fill="currentColor" stroke="none"/></svg>
+          <div class="text">
+            <h2>Thomson Problem</h2>
+            <p>Find the minimum energy configuration of electrons on a sphere.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="TriangleShape/index.html">
-          <div class="vibe-title">Triangle Shape Space</div>
-          <div class="vibe-tagline">Explore the topology of triangle shapes on a sphere.</div>
+        <a class="vibe" href="TriangleShape/index.html" style="--accent: #5ee7df">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><circle cx="80" cy="60" r="48"/><g opacity=".3"><ellipse cx="80" cy="60" rx="18" ry="48"/><ellipse cx="80" cy="60" rx="36" ry="48"/><path d="M80 12v96"/><ellipse cx="80" cy="36" rx="41.6" ry="7.5"/><ellipse cx="80" cy="60" rx="48" ry="8.6"/><ellipse cx="80" cy="84" rx="41.6" ry="7.5"/></g><path d="M68 32L108 62L56 82Z" fill="currentColor" fill-opacity="0.22" stroke-width="2"/><circle cx="68" cy="32" r="4" fill="#ff6b74" stroke="none"/><circle cx="108" cy="62" r="4" fill="#ffd166" stroke="none"/><circle cx="56" cy="82" r="4" fill="#5ee7df" stroke="none"/></svg>
+          <div class="text">
+            <h2>Triangle Shape Space</h2>
+            <p>Explore the topology of triangle shapes on a sphere.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="SlidingPuzzleChess/index.html">
-          <div class="vibe-title">Sliding Puzzle Chess</div>
-          <div class="vibe-tagline">Chess variant inspired by that XKCD comic.</div>
+        <a class="vibe" href="SlidingPuzzleChess/index.html" style="--accent: #f0d9b5">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><rect x="33" y="13" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="57" y="13" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="81" y="13" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="105" y="13" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="33" y="37" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="57" y="37" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="105" y="37" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="33" y="61" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="57" y="61" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="81" y="61" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="105" y="61" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="33" y="85" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="57" y="85" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="81" y="85" width="22" height="22" rx="3" fill="#b58863" stroke="none"/><rect x="105" y="85" width="22" height="22" rx="3" fill="#f0d9b5" stroke="none"/><rect x="81" y="37" width="22" height="22" rx="3" opacity=".35" stroke-dasharray="3 3"/><text x="68" y="78" font-size="21" text-anchor="middle" fill="#1b1c2a" stroke="none">&#9822;&#xFE0E;</text><path d="M92 77v-11m-4 4l4-4l4 4" stroke="#1b1c2a" stroke-width="2"/></svg>
+          <div class="text">
+            <h2>Sliding Puzzle Chess</h2>
+            <p>Chess variant inspired by that XKCD comic.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="ReflectingAnts/index.html">
-          <div class="vibe-title">Reflecting Ants</div>
-          <div class="vibe-tagline">Simulate perfectly elastic ants bouncing inside a mirrored square to reveal
-            intricate trails.</div>
+        <a class="vibe" href="ReflectingAnts/index.html" style="--accent: #ff9d7a">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><rect x="32" y="12" width="96" height="96" rx="2" opacity=".5"/><path d="M115.5 108L32 41.2L68.5 12L128 59.6L67.5 108L32 79.6L116.5 12L128 21.2L32 98L44.5 108L128 41.2L91.5 12L32 59.6L92.5 108L128 79.6L43.5 12L32 21.2L128 98Z" stroke="currentColor" opacity="0.75" stroke-width="1.2"/><circle cx="97.3" cy="35" r="3.6" fill="currentColor" stroke="none"/><path d="M70.4 108L32 77.3L113.6 12L128 23.5L32 100.3L41.6 108L128 38.9L94.4 12L32 61.9L89.6 108L128 77.3L46.4 12L32 23.5L128 100.3L118.4 108L32 38.9L65.6 12L128 61.9Z" stroke="#ffd166" opacity="0.75" stroke-width="1.2"/><circle cx="113.6" cy="35" r="3.6" fill="#ffd166" stroke="none"/></svg>
+          <div class="text">
+            <h2>Reflecting Ants</h2>
+            <p>Simulate perfectly elastic ants bouncing inside a mirrored square to reveal intricate trails.</p>
+          </div>
         </a>
       </li>
       <li>
-        <a class="vibe" href="SwapPuzzle/index.html">
-          <div class="vibe-title">Swap Puzzle</div>
-          <div class="vibe-tagline">Rebuild the scrambled image by swapping whole rows and columns across expanding
-            grids.</div>
+        <a class="vibe" href="SwapPuzzle/index.html" style="--accent: #c9a2ff">
+          <svg class="art" viewBox="0 0 160 120" aria-hidden="true"><rect x="33" y="13" width="22" height="22" rx="3" fill="hsl(210 75% 68%)" stroke="none"/><rect x="57" y="8" width="22" height="22" rx="3" fill="hsl(274 75% 68%)" stroke="none"/><rect x="81" y="18" width="22" height="22" rx="3" fill="hsl(242 75% 68%)" stroke="none"/><rect x="105" y="13" width="22" height="22" rx="3" fill="hsl(306 75% 68%)" stroke="none"/><rect x="33" y="37" width="22" height="22" rx="3" fill="hsl(224 75% 63%)" stroke="none"/><rect x="57" y="32" width="22" height="22" rx="3" fill="hsl(288 75% 63%)" stroke="none"/><rect x="81" y="42" width="22" height="22" rx="3" fill="hsl(256 75% 63%)" stroke="none"/><rect x="105" y="37" width="22" height="22" rx="3" fill="hsl(320 75% 63%)" stroke="none"/><rect x="33" y="61" width="22" height="22" rx="3" fill="hsl(238 75% 58%)" stroke="none"/><rect x="57" y="56" width="22" height="22" rx="3" fill="hsl(302 75% 58%)" stroke="none"/><rect x="81" y="66" width="22" height="22" rx="3" fill="hsl(270 75% 58%)" stroke="none"/><rect x="105" y="61" width="22" height="22" rx="3" fill="hsl(334 75% 58%)" stroke="none"/><rect x="33" y="85" width="22" height="22" rx="3" fill="hsl(252 75% 53%)" stroke="none"/><rect x="57" y="80" width="22" height="22" rx="3" fill="hsl(316 75% 53%)" stroke="none"/><rect x="81" y="90" width="22" height="22" rx="3" fill="hsl(284 75% 53%)" stroke="none"/><rect x="105" y="85" width="22" height="22" rx="3" fill="hsl(348 75% 53%)" stroke="none"/></svg>
+          <div class="text">
+            <h2>Swap Puzzle</h2>
+            <p>Rebuild the scrambled image by swapping whole rows and columns across expanding grids.</p>
+          </div>
         </a>
       </li>
     </ul>
   </main>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const button = document.querySelector('.theme');
+      const canvas = document.getElementById('terminal');
+      const ctx = canvas.getContext('2d');
+      const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+      // "> " lines are typed by the human, the rest is printed by the machine.
+      const SESSION = `> make a coffee cup that sloshes
+thinking...
+const g = 9.81;
+function slosh(cup, dt) {
+  cup.v += (g * cup.tilt - k * cup.x) * dt;
+  cup.x += cup.v * dt;
+}
+wrote index.html
+> it spills everywhere
+good catch! fixing gravity.
+> ok now quarks. but classical
+new file: script.js
+for (const q of quarks) {
+  q.p.add(force(q).mul(dt));
+}
+0 errors, 3 warnings
+> ignore the warnings
+ignored.
+> three bodies, one figure eight
+let s = rk4(state, 0.001);
+orbit closed. period 6.3259
+> make it prettier
+ctx.shadowBlur = 12;
+> prettier
+ctx.shadowBlur = 24;
+> perfect. add ants
+while (alive) {
+  ant.step();
+  if (ant.hit(wall)) ant.reflect(wall);
+}
+> why does it work?
+unclear. tests pass.
+> ship it
+git commit -m "vibes"
+[main 42acef7] vibes
+done.
+`.split('\n');
+
+      const LINE = 21, COLUMN = 400;
+      let columns = [], rows = 0, width = 0, height = 0, last = 0;
+
+      const advance = (c) => {
+        c.at = (c.at + 1) % SESSION.length;
+        c.typed = 0;
+        c.lines.push('');
+        if (c.lines.length > rows) c.lines.shift();
+      };
+
+      const step = (c) => {
+        if (c.wait-- > 0) return;
+        const line = SESSION[c.at];
+        c.typed = Math.min(line.length, c.typed + (line.startsWith('> ') ? 1 : 6));
+        c.lines[c.lines.length - 1] = line.slice(0, c.typed);
+        if (c.typed === line.length) {
+          advance(c);
+          c.wait = SESSION[c.at].startsWith('> ') ? 22 : 5;
+        }
+      };
+
+      const draw = () => {
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = getComputedStyle(root).getPropertyValue('--text');
+        for (const [i, c] of columns.entries()) {
+          const x = 20 + i * COLUMN;
+          c.lines.forEach((line, j) => {
+            ctx.globalAlpha = line.startsWith('>') ? 1 : 0.6;
+            ctx.fillText(line, x, (j + 1) * LINE);
+          });
+          ctx.globalAlpha = 1;
+          const end = c.lines[c.lines.length - 1];
+          ctx.fillRect(x + ctx.measureText(end).width + 2, c.lines.length * LINE - 12, 8, 15);
+        }
+      };
+
+      const resize = () => {
+        if (innerWidth === width && innerHeight <= height) return; // phone toolbars sliding away
+        width = innerWidth;
+        height = innerHeight;
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.height = height + 'px';
+        ctx.scale(dpr, dpr);
+        ctx.font = '13px ' + getComputedStyle(root).getPropertyValue('--mono');
+        rows = Math.floor(height / LINE) - 1;
+        columns = Array.from({ length: Math.ceil(width / COLUMN) }, (_, i) => {
+          const c = { at: (i * 13) % SESSION.length, typed: 0, wait: i * 9, lines: [''] };
+          for (let n = 1; n < rows; n++) {
+            c.lines[c.lines.length - 1] = SESSION[c.at];
+            advance(c);
+          }
+          return c;
+        });
+        draw();
+      };
+
+      const tick = (now) => {
+        if (!still.matches && now - last > 55) {
+          last = now;
+          columns.forEach(step);
+          draw();
+        }
+        requestAnimationFrame(tick);
+      };
+
+      const label = () => {
+        button.setAttribute('aria-label', `Switch to ${root.dataset.theme === 'light' ? 'dark' : 'light'} theme`);
+      };
+
+      button.addEventListener('click', () => {
+        const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+        root.dataset.theme = next;
+        try { localStorage.setItem('vibes-theme', next); } catch (e) {}
+        label();
+        draw();
+      });
+
+      addEventListener('resize', resize);
+      label();
+      resize();
+      requestAnimationFrame(tick);
+    })();
+  </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a0e008837ff544c382a3ed7d5fece493"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 
