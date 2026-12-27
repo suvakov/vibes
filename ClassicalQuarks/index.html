@@ -24,19 +24,20 @@
             tension times the length of the <em>shortest</em> colour-singlet string network — a Y through
             the Fermat–Torricelli point for three quarks, which slides onto any quark whose angle passes
             120°, and a double-Y for a tetraquark. Every allowed network competes; the dashed rivals
-            show the runners-up, and each recombination kinks the force. Six quarks or fewer keep
-            every topology; a larger plasma has far too many to list, so the search is capped at the
-            largest cluster shown below.
+            show close runners-up, and each recombination kinks the force. The small systems are
+            scattering experiments: quarks or whole hadrons fired at one another. Six quarks or
+            fewer keep every topology; a larger plasma is built from mesons, baryons and
+            tetraquarks only.
         </p>
 
         <div class="row">
-            <label for="preset">Hadron</label>
+            <label for="preset">System</label>
             <select id="preset"></select>
         </div>
 
         <div class="row col" id="plasma-row">
-            <label for="plasma">Plasma quarks <span class="value" id="plasma-label">8</span></label>
-            <input type="range" id="plasma" min="4" max="10" value="8" step="1">
+            <label for="plasma">Plasma quarks <span class="value" id="plasma-label">20</span></label>
+            <input type="range" id="plasma" min="4" max="30" value="20" step="1">
         </div>
 
         <div class="row col">
@@ -90,6 +91,7 @@
         <p class="hint">Space pauses · R randomizes · click to kick a quark</p>
     </div>
 
+    <script src="solver.js"></script>
     <script src="script.js"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a0e008837ff544c382a3ed7d5fece493"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
