@@ -204,6 +204,10 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
 
   const $ = id => document.getElementById(id);
 
+  // Phones get their own plot layout, drawn at the real width so text stays readable
+  const phone = window.matchMedia('(max-width:640px)');
+  const plotWidth = id => phone.matches ? Math.max(240, $(id).clientWidth) : 780;
+
   // The chromosome in the most common colors
   function drawChrom() {
     const band = (x, w) => `<rect x="${x}" y="74" width="${w}" height="44" fill="var(--ink)" opacity=".2"></rect>`;
@@ -214,8 +218,8 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
       <rect x="180" y="74" width="110" height="44" fill="var(--blue)" ${st} stroke-dasharray="7 8"></rect>
       <rect x="500" y="74" width="110" height="44" fill="var(--red)" ${st}></rect>
       <rect x="500" y="24" width="110" height="44" fill="var(--red)" ${st}></rect>
-      <g fill="var(--ink)" font-size="21" text-anchor="middle">
-        <text x="235" y="150">gone</text><text x="555" y="150">there twice</text>
+      <g fill="var(--ink)" font-size="${phone.matches ? 34 : 21}" text-anchor="middle">
+        <text x="235" y="${phone.matches ? 158 : 150}">gone</text><text x="555" y="${phone.matches ? 158 : 150}">there twice</text>
       </g>`;
   }
 
@@ -324,16 +328,17 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
   ];
 
   function renderPlot1() {
-    const W = 780, H = 205;
+    const small = phone.matches;
+    const W = plotWidth('plot1Wrap'), H = 205;
     const cx = W / 2;
-    const maxLen = 285;
+    const maxLen = small ? (cx - 78) * 1.1 : 285;
     const rowH = 38;
     const topPad = 36;
 
-    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;min-width:520px">`;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
     // Headers
-    svg += `<text x="${cx - 18}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--mut)">&#8592; Deletion / Loss (n = 269)</text>`;
-    svg += `<text x="${cx + 18}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--mut)">Duplication / Gain (n = 270) &#8594;</text>`;
+    svg += `<text x="${cx - 18}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--mut)">&#8592; ${small ? 'Loss' : 'Deletion / Loss'} (n = 269)</text>`;
+    svg += `<text x="${cx + 18}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--mut)">${small ? 'Gain' : 'Duplication / Gain'} (n = 270) &#8594;</text>`;
     // Center axis
     svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 12}" stroke="var(--line)" stroke-width="1.5"></line>`;
 
@@ -518,17 +523,24 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
   let plot2Mode = 'rb';
 
   function renderPlot2() {
-    const W = 780, H = 250;
-    const labelW = 195;
+    const small = phone.matches;
+    const W = plotWidth('plot2Wrap'), H = small ? 312 : 250;
+    const labelW = small ? 0 : 195;
     const cx = labelW + (W - labelW) / 2;
-    const maxLen = 230;
-    const rowH = 40;
-    const topPad = 38;
+    const maxLen = small ? cx - 54 : 230;
+    const rowH = small ? 53 : 40;
+    const topPad = small ? 60 : 38;
+    const x0 = small ? 0 : -22;
 
-    let svg = `<svg viewBox="-22 0 ${W + 22} ${H}" width="100%" style="display:block;min-width:560px">`;
-    svg += `<text x="${cx - 10}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--blue)">&#8592; Blue-Gain / Red-Loss (clinical)</text>`;
-    svg += `<text x="${cx + 10}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--red)">Red-Gain / Blue-Loss (cancer) &#8594;</text>`;
-    svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 10}" stroke="var(--line)" stroke-width="1.5"></line>`;
+    let svg = `<svg viewBox="${x0} 0 ${W - x0} ${H}" width="100%" style="display:block">`;
+    if (small) {
+      svg += `<text text-anchor="end" font-size="13" font-weight="600" fill="var(--blue)"><tspan x="${cx - 10}" y="14">&#8592; Blue-Gain</tspan><tspan x="${cx - 10}" y="30">Red-Loss</tspan></text>`;
+      svg += `<text font-size="13" font-weight="600" fill="var(--red)"><tspan x="${cx + 10}" y="14">Red-Gain &#8594;</tspan><tspan x="${cx + 10}" y="30">Blue-Loss</tspan></text>`;
+    } else {
+      svg += `<text x="${cx - 10}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--blue)">&#8592; Blue-Gain / Red-Loss (clinical)</text>`;
+      svg += `<text x="${cx + 10}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--red)">Red-Gain / Blue-Loss (cancer) &#8594;</text>`;
+      svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 10}" stroke="var(--line)" stroke-width="1.5"></line>`;
+    }
 
     PLOT2_DATA.forEach((d, i) => {
       const y = topPad + i * rowH + 16;
@@ -537,7 +549,12 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
       const lLen = (L.pct / 100) * maxLen;
       const rLen = (R.pct / 100) * maxLen;
 
-      svg += `<text x="${labelW - 10}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+      if (small) {
+        svg += `<text x="0" y="${y - 18}" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+        svg += `<line x1="${cx}" y1="${y - 14}" x2="${cx}" y2="${y + 14}" stroke="var(--line)" stroke-width="1.5"></line>`;
+      } else {
+        svg += `<text x="${labelW - 10}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+      }
 
       if (L.pct > 0) {
         svg += `
@@ -784,23 +801,30 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
       `<span class="legend-item"><span class="legend-box" style="background:${LOH_PAL[k]}"></span>${k}</span>`
     ).join('');
 
-    const W = 780, H = 250;
-    const labelW = 190;
-    const arrowCx = labelW + 100;
-    const arrowMax = 72;
-    const barX = labelW + 215;
-    const barW = W - barX - 10;
-    const rowH = 40;
-    const topPad = 36;
+    const small = phone.matches;
+    const W = plotWidth('plot3Wrap'), H = small ? 296 : 250;
+    const labelW = small ? 0 : 190;
+    const arrowCx = small ? W * 0.25 : labelW + 100;
+    const arrowMax = small ? arrowCx - 32 : 72;
+    const barX = small ? W * 0.53 : labelW + 215;
+    const barW = small ? W - barX - 1 : W - barX - 10;
+    const rowH = small ? 53 : 40;
+    const topPad = small ? 44 : 36;
+    const x0 = small ? 0 : -22;
 
-    let svg = `<svg viewBox="-22 0 ${W + 22} ${H}" width="100%" style="display:block;min-width:580px">`;
-    svg += `<text x="${arrowCx}" y="18" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--mut)">&#8592; Top loss | top gain &#8594;</text>`;
-    svg += `<text x="${barX + barW / 2}" y="18" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--mut)">What color is CN-LOH?</text>`;
-    svg += `<line x1="${arrowCx}" y1="26" x2="${arrowCx}" y2="${H - 10}" stroke="var(--line)" stroke-width="1.2"></line>`;
+    let svg = `<svg viewBox="${x0} 0 ${W - x0} ${H}" width="100%" style="display:block">`;
+    svg += `<text x="${arrowCx}" y="18" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--mut)">${small ? 'Top loss | top gain' : '&#8592; Top loss | top gain &#8594;'}</text>`;
+    svg += `<text x="${barX + barW / 2}" y="18" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--mut)">${small ? 'CN-LOH color' : 'What color is CN-LOH?'}</text>`;
+    if (!small) svg += `<line x1="${arrowCx}" y1="26" x2="${arrowCx}" y2="${H - 10}" stroke="var(--line)" stroke-width="1.2"></line>`;
 
     PLOT3_DATA.forEach((d, i) => {
       const y = topPad + i * rowH + 16;
-      svg += `<text x="${labelW - 10}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+      if (small) {
+        svg += `<text x="0" y="${y - 18}" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+        svg += `<line x1="${arrowCx}" y1="${y - 14}" x2="${arrowCx}" y2="${y + 14}" stroke="var(--line)" stroke-width="1.5"></line>`;
+      } else {
+        svg += `<text x="${labelW - 10}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+      }
 
       // Left arrow: dominant Loss
       const lLen = (d.loss.pct / 100) * arrowMax;
@@ -938,22 +962,30 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
       { label: 'Other colors', color: '#9e958b' }
     ].map(i => `<span class="legend-item"><span class="legend-box" style="background:${i.color}"></span>${i.label}</span>`).join('');
 
-    const W = 780, H = 195;
+    const small = phone.matches;
+    const W = plotWidth('plot4Wrap'), H = small ? 200 : 195;
     const labelW = 92;
-    const cx = labelW + 215; // Center divider: Left = Red-Green, Right = Red-Blue + Other
-    const rightMax = 380;
-    const rowH = 44;
-    const topPad = 36;
+    const rightMax = small ? (W - 56) / 1.26 : 380;
+    // Center divider: Left = Red-Green, Right = Red-Blue + Other
+    const cx = small ? 52 + rightMax * 0.257 : labelW + 215;
+    const rowH = small ? 55 : 44;
+    const topPad = small ? 44 : 36;
 
-    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;min-width:560px">`;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
     svg += `<text x="${cx - 10}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--green)">&#8592; Red-green</text>`;
     svg += `<text x="${cx + 10}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--ink)">Red-blue and others &#8594;</text>`;
-    svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 12}" stroke="var(--line)" stroke-width="1.5"></line>`;
+    if (!small) svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 12}" stroke="var(--line)" stroke-width="1.5"></line>`;
 
     PLOT4_ERAS.forEach((eObj, i) => {
       const y = topPad + i * rowH + 18;
-      svg += `<text x="${labelW - 10}" y="${y + 1}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${eObj.era}</text>`;
-      svg += `<text x="${labelW - 10}" y="${y + 13}" text-anchor="end" font-size="11" fill="var(--mut)">n = ${eObj.n}</text>`;
+      if (small) {
+        svg += `<text x="0" y="${y - 19}" font-size="13" font-weight="600" fill="var(--ink)">${eObj.era} <tspan font-size="12" font-weight="400" fill="var(--mut)">n = ${eObj.n}</tspan></text>`;
+        svg += `<text x="${W}" y="${y - 19}" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink)">${eObj.rbTotal.toFixed(1)}% R/B</text>`;
+        svg += `<line x1="${cx}" y1="${y - 15}" x2="${cx}" y2="${y + 15}" stroke="var(--line)" stroke-width="1.5"></line>`;
+      } else {
+        svg += `<text x="${labelW - 10}" y="${y + 1}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${eObj.era}</text>`;
+        svg += `<text x="${labelW - 10}" y="${y + 13}" text-anchor="end" font-size="11" fill="var(--mut)">n = ${eObj.n}</text>`;
+      }
 
       // Left arrow: Red-Green
       const rgLen = (eObj.rgPct / 100) * rightMax; // same scale as the right side
@@ -989,7 +1021,7 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
       svg += `
         <g class="interactive-item p4-item" data-era="${eObj.era}" data-cat="Other colors" data-k="${eObj.other.k}" data-n="${eObj.n}" data-pct="${eObj.other.pct}" data-policy="${eObj.policy}">
           <path d="${rightArrowPath(cx + 2 + w1 + w2, y, Math.max(16, w3), 24)}" fill="#9e958b" stroke="#ffffff" stroke-width="1"></path>
-          <text x="${cx + 8 + w1 + w2 + Math.max(16, w3)}" y="${y + 4}" text-anchor="start" font-size="12" font-weight="600" fill="var(--ink)">${eObj.rbTotal.toFixed(1)}% R/B</text>
+          ${small ? '' : `<text x="${cx + 8 + w1 + w2 + Math.max(16, w3)}" y="${y + 4}" text-anchor="start" font-size="12" font-weight="600" fill="var(--ink)">${eObj.rbTotal.toFixed(1)}% R/B</text>`}
         </g>
       `;
     });
@@ -1282,7 +1314,14 @@ button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline
     updateVerdict();
   });
 
-  window.addEventListener('resize', drawSandbox);
+  // Redraw only when the width changes: phones also fire resize when the address bar hides
+  let lastWidth = window.innerWidth;
+  window.addEventListener('resize', () => {
+    drawSandbox();
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
+    drawChrom(); renderPlot1(); renderPlot2(); renderPlot3(); renderPlot4();
+  });
 
   /* =========================================================
      SECTION 5: REFERENCES SORTED BY FIELD
