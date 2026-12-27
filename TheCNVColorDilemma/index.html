@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The CNV Color Dilemma</title>
+<style>
+/* Black on white by default; the corner button flips it. Hue is reserved for data. */
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#111;--mut:#555;--line:#c4c4c4;--hair:#e2e2e2;--hover:#f2f2f2;--grid:rgba(40,70,90,.10);
+--red:#d62728;--blue:#1f77b4;--green:#23892a;--purple:#8c56b8;
+--hand:var(--body);--body:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141414;--card:#1c1c1c;--ink:#f2f2f2;--mut:#b3b3b3;--line:#5c5c5c;--hair:#363636;--hover:#2a2a2a;--grid:rgba(200,220,235,.07);
+--red:#e5484a;--blue:#4491d8;--green:#43a853;--purple:#a274cf}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:16px/1.55 var(--body);background-color:var(--bg);
+/* light squared notebook paper */
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+background-size:32px 32px;background-position:center top}
+main{max-width:940px;margin:0 auto;padding:28px 24px 70px;position:relative}
+h1,h2,h3,button,label,summary,th,.hand,svg text{font-family:var(--hand)}
+h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.02em;line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(24px,3.2vw,31px);letter-spacing:-.01em;line-height:1.15;margin:0 0 8px;text-wrap:balance}
+h3{font-size:22px;line-height:1.25;margin:0 0 4px}
+p{margin:0 0 10px;max-width:66ch}
+.mut{color:var(--mut);font-size:14.5px}
+.say{font-size:18px}
+a{color:var(--ink);text-underline-offset:3px}
+section{margin:0 0 58px;scroll-margin-top:20px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.back-link{display:inline-block;margin:0 0 26px;padding:5px 12px;font:15px/1.5 var(--hand);color:var(--mut);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.back-link:hover{color:var(--ink);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:20px 22px;min-width:0}
+.card+.card{margin-top:22px}
+button{font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 13px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--ink);background:var(--hover)}
+#theme{position:absolute;right:24px;top:28px;z-index:2;font-size:15px}
+button.active,button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.quiet{border-color:transparent;color:var(--mut);text-decoration:underline;text-underline-offset:4px;padding-left:4px}
+
+/* the answer */
+#chrom{display:block;width:100%;margin:6px 0 14px}
+.winners{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}
+.winner{color:#fff;background:#c9282b;border:0;border-radius:6px;padding:18px 22px;font-family:var(--hand)}
+.winner.blue{background:#1f6fa8}
+.winner b{margin:4px 0 8px;display:block;font-size:clamp(44px,8vw,76px);line-height:1}
+.winner span{display:block;font-size:17px}
+
+/* plots */
+.svg-wrap{overflow-x:auto;margin-top:14px}
+.interactive-item{cursor:pointer}.interactive-item:hover{filter:brightness(1.15)}
+.inspector-bar{margin-top:12px;padding-top:10px;border-top:1px solid var(--hair);font-size:14.5px;color:var(--mut);min-height:58px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 18px}
+.inspector-bar strong{color:var(--ink)}.inspector-mono{font-variant-numeric:tabular-nums;color:var(--ink)}
+.legend-inline{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:14px;color:var(--mut)}
+.legend-item{display:inline-flex;align-items:center;gap:6px}.legend-box{width:12px;height:12px;border-radius:3px}
+.pill-group{display:flex;flex-wrap:wrap;gap:8px}#plot2Toggle{margin-top:12px}
+#tooltip{position:fixed;left:0;top:0;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;padding:7px 11px;border-radius:8px;max-width:280px;visibility:hidden}
+#tooltip.visible{visibility:visible}.tt-title{font-weight:700}
+
+/* sandbox: figures live on white paper, so this one does too */
+#chrCanvas{display:block;width:100%;height:325px;border-radius:6px;background:#fff;border:1px solid var(--line)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:20px 28px;margin-top:18px}
+.controls .wide{grid-column:1/-1}.controls h3{font-size:18px;margin-bottom:8px}
+.picker-item,.toggle-row{display:inline-flex;align-items:center;gap:7px;font-size:16px;cursor:pointer}
+.picker-item{margin-right:12px}.picker-item input{width:34px;height:34px;padding:0;border:0;background:none;cursor:pointer}
+.toggle-row{margin-top:10px}.toggle-row input{width:18px;height:18px;accent-color:var(--ink)}
+.verdict-badge{margin-top:18px;padding-top:14px;border-top:1px solid var(--hair)}
+.verdict-badge strong{font:700 19px/1.4 var(--hand);display:block}
+
+.refs{padding:10px 16px 8px}
+#refTabs{display:flex;flex-wrap:wrap;gap:0 18px;border-bottom:1px solid var(--line)}
+#refTabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 0;min-height:34px;font-size:13.5px;color:var(--mut);margin-bottom:-1px}
+#refTabs button:hover{color:var(--ink)}#refTabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}#refTabs span{font-weight:400;color:var(--mut)}
+#refPanel button{font-size:13px;min-height:32px;padding:4px 0}
+.ref-list{list-style:none;margin:0;padding:0}.ref-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding:5px 0;border-bottom:1px solid var(--hair);font-size:13px;line-height:1.35}
+.ref-item a{text-decoration-color:var(--line)}.ref-tag{color:var(--mut);font-size:12px}
+@media(max-width:640px){.ref-item{grid-template-columns:minmax(0,1fr)}main{padding:18px 14px 44px}#theme{right:14px;top:18px}.controls{grid-template-columns:minmax(0,1fr)}.winners{gap:10px}.winner{padding:14px}.card{padding:16px 14px}#chrCanvas{height:295px}section{margin-bottom:44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>try { if (localStorage.getItem('cnv-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}</script>
+</head>
+<body>
+<main>
+<a href="../index.html" class="back-link">← Back to Vibes</a>
+
+<button id="theme" type="button">Dark mode</button>
+
+<section id="answer">
+  <h1>What color is a deletion?</h1>
+  <p class="say">In the tools I build, the presentations I give and the papers I write, I often need to color copy number mutations (don’t worry if you know nothing about them, this is a story about choosing colors). The problem is that I keep running into inconsistencies with how the colors were used before. So I decided to settle, once and for all, which ones to use. How hard could it be?</p>
+  <p class="say">I asked Gemini to investigate, and Claude to check it and add more papers. Together they went through 291 papers from 2004 to 2026 and wrote down which colors each one used. I expected a simple answer. There isn’t one.</p>
+  <div class="card">
+    <svg id="chrom" viewBox="0 0 800 176" role="img" aria-label="A chromosome with one missing piece in blue and one extra piece in red"></svg>
+    <div class="winners">
+      <div class="winner blue"><span>Missing piece (deletion)</span><b>Blue</b><span>48% of papers. Red has 39%.</span></div>
+      <div class="winner"><span>Extra piece (duplication)</span><b>Red</b><span>50% of papers. Blue has 34%.</span></div>
+    </div>
+    <p class="say">So the most common choice is <b>blue for missing and red for extra</b>. But only 43% of papers use exactly this pair. Another 31% use the same two colors the other way around, and who does that is no accident.</p>
+  </div>
+</section>
+
+<section id="plots">
+  <h2>How did we get into this mess?</h2>
+  <p>There are two camps with the same two colors, red and blue, and they use them <b>the opposite way around</b>. In 116 papers blue means missing and red means extra. In 84 it’s the reverse. Each side thinks it’s obvious.</p>
+  <p>Hover or tap anything colored to get the numbers behind it.</p>
+
+  <div class="card">
+    <h3>Blue for missing, red for extra, but no clear majority</h3>
+    <p class="mut">Share of papers using each color, deletions to the left, duplications to the right. The runner-up is always the winner of the other side. The totals depend on how many papers come from each field, so look at the next plot too.</p>
+    <div class="svg-wrap" id="plot1Wrap"></div>
+    <div class="inspector-bar" id="plot1Inspector"><span>269 papers had a clear deletion color, 270 a clear duplication color.</span></div>
+  </div>
+
+  <div class="card">
+    <h3>Show me your colors and I’ll guess your department</h3>
+    <p class="mut">If you look for what a child was born with, extra is blue. If you look at tumors, extra is red. Now imagine a hospital where both send figures to the same person.</p>
+    <div class="pill-group" id="plot2Toggle">
+      <button class="chip active" data-mode="rb">Only red-blue papers (200)</button>
+      <button class="chip" data-mode="all">All papers with both colors (269)</button>
+    </div>
+    <div class="svg-wrap" id="plot2Wrap"></div>
+    <div class="inspector-bar" id="plot2Inspector"><span>Not one clinical genetics red-blue paper went the cancer way. 28 out of 28.</span><span class="inspector-mono">permutation p < 0.0001, V = 0.572</span></div>
+  </div>
+
+  <div class="card">
+    <h3>Then comes the third color, and all hope is lost</h3>
+    <p class="mut">CN-LOH is the sneaky one: you still have two copies, but both came from the same parent. Nothing missing, nothing extra, so which color is that? This was recorded only for the first 141 papers, and the 52 that show it have some suggestions.</p>
+    <div class="legend-inline" id="plot3Legend"></div>
+    <div class="svg-wrap" id="plot3Wrap"></div>
+    <div class="inspector-bar" id="plot3Inspector"><span>Only clinical genetics agrees: all 6 go purple.</span><span class="inspector-mono">permutation p < 0.0001, V = 0.633</span></div>
+  </div>
+
+  <div class="card">
+    <h3>Some good news: red-green is dying</h3>
+    <p class="mut">About one in four older papers used it, inherited from the red and green dyes on old microarrays. Then people remembered that some readers can’t tell the two apart.</p>
+    <div class="legend-inline" id="plot4Legend"></div>
+    <div class="svg-wrap" id="plot4Wrap"></div>
+    <div class="inspector-bar" id="plot4Inspector"><span>From 19 of 74 papers down to 2 of 113. So we can agree on something, it just takes 20 years.</span><span class="inspector-mono">Fisher p = 4.6e-7</span></div>
+  </div>
+</section>
+
+<section id="sandbox">
+  <h2>Your turn, fix it</h2>
+  <p>A made-up chromosome with all three events. Try your colors, then look at them through somebody else’s eyes.</p>
+  <div class="card">
+    <canvas id="chrCanvas" role="img" aria-label="Simulated chromosome track showing a loss, a gain and CN-LOH in the chosen colors"></canvas>
+    <div class="controls">
+      <div class="wide"><h3>Borrow a palette</h3><div class="pill-group" id="presetButtons"></div></div>
+      <div><h3>Or mix your own</h3>
+        <label class="picker-item"><input type="color" id="colorGain" value="#d62728">Gain</label>
+        <label class="picker-item"><input type="color" id="colorLoss" value="#1f77b4">Loss</label>
+        <label class="picker-item"><input type="color" id="colorLoh" value="#2ca02c">CN-LOH</label><br>
+        <label class="toggle-row"><input type="checkbox" id="redundantToggle">Add + − = signs, just in case</label>
+      </div>
+      <div><h3>Whose eyes?</h3><div class="pill-group" id="visionButtons">
+        <button class="chip active" data-vision="normal">Typical</button>
+        <button class="chip" data-vision="deuteranopia">Deuteranopia</button>
+        <button class="chip" data-vision="protanopia">Protanopia</button>
+        <button class="chip" data-vision="tritanopia">Tritanopia</button>
+        <button class="chip" data-vision="grayscale">Black and white printer</button>
+      </div></div>
+    </div>
+    <div id="verdictBadge" class="verdict-badge" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="references">
+  <h2>Papers analysed</h2>
+  <p>Gemini and Claude did the reading and counting, so treat this with reserve. Gemini listed 136 papers, 5 more are from the Abyzov lab, and Claude added 150 by a rule fixed before looking at colors: the most cited open-access papers whose figure legend names both colors, 10 for each of 5 fields and 3 periods. Most of Gemini’s color readings were not checked. If you want to check for yourself, the papers are here:</p>
+  <div class="card refs">
+    <div id="refTabs" role="tablist" aria-label="Papers by field"></div>
+    <div id="refPanel" role="tabpanel"></div>
+  </div>
+</section>
+</main>
+
+<div id="tooltip"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     TOOLTIP HELPER
+     ========================================================= */
+  const tooltip = document.getElementById('tooltip');
+  function showTip(evt, html) {
+    tooltip.innerHTML = html;
+    tooltip.classList.add('visible');
+    const pad = 12;
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    const rect = tooltip.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+  }
+  function hideTip() {
+    tooltip.classList.remove('visible');
+  }
+  addEventListener('scroll', hideTip, { passive: true }); // no stuck tips on touch
+
+  const $ = id => document.getElementById(id);
+
+  // The chromosome in the most common colors
+  function drawChrom() {
+    const band = (x, w) => `<rect x="${x}" y="74" width="${w}" height="44" fill="var(--ink)" opacity=".2"></rect>`;
+    const st = 'stroke="var(--ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+    $('chrom').innerHTML = `
+      ${band(62, 26)}${band(112, 14)}${band(330, 30)}${band(436, 18)}${band(640, 34)}${band(700, 14)}
+      <path d="M180 74H42Q20 75 20 96T42 118H180M290 74H376Q392 75 398 90Q404 75 420 74H758Q780 75 780 96T758 118H420Q404 117 398 102Q392 117 376 118H290" fill="none" ${st}></path>
+      <rect x="180" y="74" width="110" height="44" fill="var(--blue)" ${st} stroke-dasharray="7 8"></rect>
+      <rect x="500" y="74" width="110" height="44" fill="var(--red)" ${st}></rect>
+      <rect x="500" y="24" width="110" height="44" fill="var(--red)" ${st}></rect>
+      <g fill="var(--ink)" font-size="21" text-anchor="middle">
+        <text x="235" y="150">gone</text><text x="555" y="150">there twice</text>
+      </g>`;
+  }
+
+  function labelTheme() { $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; }
+  $('theme').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('cnv-theme', next); } catch (e) {}
+    labelTheme();
+  });
+  labelTheme();
+
+  /* =========================================================
+     ARROW POLYGON HELPER FOR CLEAN SVG DIVERGING CHARTS
+     ========================================================= */
+  function leftArrowPath(xCenter, yMid, len, h) {
+    if (len <= 0) return '';
+    const tip = Math.min(12, len * 0.45);
+    const xEnd = xCenter - len;
+    const xNeck = xEnd + tip;
+    const half = h / 2;
+    return `M ${xCenter} ${yMid - half} L ${xNeck} ${yMid - half} L ${xEnd} ${yMid} L ${xNeck} ${yMid + half} L ${xCenter} ${yMid + half} Z`;
+  }
+
+  function rightArrowPath(xCenter, yMid, len, h) {
+    if (len <= 0) return '';
+    const tip = Math.min(12, len * 0.45);
+    const xEnd = xCenter + len;
+    const xNeck = xEnd - tip;
+    const half = h / 2;
+    return `M ${xCenter} ${yMid - half} L ${xNeck} ${yMid - half} L ${xEnd} ${yMid} L ${xNeck} ${yMid + half} L ${xCenter} ${yMid + half} Z`;
+  }
+
+  /* =========================================================
+     PLOT 1: THE RED PARADOX (DIVERGING LEFT/RIGHT ARROWS)
+     ========================================================= */
+  const PLOT1_ROWS = [
+    {
+      "label": "Red",
+      "color": "var(--red)",
+      "loss": {
+        "k": 104,
+        "n": 269,
+        "pct": 38.7,
+        "ci": "33.0-44.6%"
+      },
+      "gain": {
+        "k": 134,
+        "n": 270,
+        "pct": 49.6,
+        "ci": "43.7-55.6%"
+      },
+      "why": "Top for duplications, second for deletions. Cancer papers use it for gains, clinical papers for losses."
+    },
+    {
+      "label": "Blue",
+      "color": "var(--blue)",
+      "loss": {
+        "k": 130,
+        "n": 269,
+        "pct": 48.3,
+        "ci": "42.4-54.3%"
+      },
+      "gain": {
+        "k": 92,
+        "n": 270,
+        "pct": 34.1,
+        "ci": "28.7-39.9%"
+      },
+      "why": "The other way around: top for deletions, second for duplications."
+    },
+    {
+      "label": "Green",
+      "color": "var(--green)",
+      "loss": {
+        "k": 16,
+        "n": 269,
+        "pct": 5.9,
+        "ci": "3.7-9.4%"
+      },
+      "gain": {
+        "k": 21,
+        "n": 270,
+        "pct": 7.8,
+        "ci": "5.1-11.6%"
+      },
+      "why": "Mostly the old red-green pair from the microarray days."
+    },
+    {
+      "label": "Other",
+      "color": "#9e958b",
+      "loss": {
+        "k": 19,
+        "n": 269,
+        "pct": 7.1,
+        "ci": "4.6-10.8%"
+      },
+      "gain": {
+        "k": 23,
+        "n": 270,
+        "pct": 8.5,
+        "ci": "5.7-12.5%"
+      },
+      "why": "Orange, black, yellow, purple and friends."
+    }
+  ];
+
+  function renderPlot1() {
+    const W = 780, H = 205;
+    const cx = W / 2;
+    const maxLen = 285;
+    const rowH = 38;
+    const topPad = 36;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;min-width:520px">`;
+    // Headers
+    svg += `<text x="${cx - 18}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--mut)">&#8592; Deletion / Loss (n = 269)</text>`;
+    svg += `<text x="${cx + 18}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--mut)">Duplication / Gain (n = 270) &#8594;</text>`;
+    // Center axis
+    svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 12}" stroke="var(--line)" stroke-width="1.5"></line>`;
+
+    PLOT1_ROWS.forEach((r, i) => {
+      const y = topPad + i * rowH + 16;
+      const lLen = (r.loss.pct / 55) * maxLen;
+      const gLen = (r.gain.pct / 55) * maxLen;
+
+      // Left arrow (Loss)
+      svg += `
+        <g class="interactive-item p1-item" data-side="Deletion / Loss" data-color="${r.label}" data-pct="${r.loss.pct}" data-k="${r.loss.k}" data-n="${r.loss.n}" data-ci="${r.loss.ci}" data-why="${r.why}">
+          <path d="${leftArrowPath(cx - 28, y, lLen, 22)}" fill="${r.color}" opacity="0.9"></path>
+          <text x="${cx - 34 - lLen}" y="${y + 4}" text-anchor="end" font-size="12.5" font-weight="600" fill="var(--ink)">${r.loss.pct.toFixed(1)}%</text>
+        </g>
+      `;
+
+      // Center pill label
+      svg += `<rect x="${cx - 24}" y="${y - 10}" width="48" height="20" rx="4" fill="var(--bg)" stroke="var(--line)"></rect>`;
+      svg += `<text x="${cx}" y="${y + 4}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">${r.label}</text>`;
+
+      // Right arrow (Gain)
+      svg += `
+        <g class="interactive-item p1-item" data-side="Duplication / Gain" data-color="${r.label}" data-pct="${r.gain.pct}" data-k="${r.gain.k}" data-n="${r.gain.n}" data-ci="${r.gain.ci}" data-why="${r.why}">
+          <path d="${rightArrowPath(cx + 28, y, gLen, 22)}" fill="${r.color}" opacity="0.9"></path>
+          <text x="${cx + 34 + gLen}" y="${y + 4}" text-anchor="start" font-size="12.5" font-weight="600" fill="var(--ink)">${r.gain.pct.toFixed(1)}%</text>
+        </g>
+      `;
+    });
+
+    svg += `</svg>`;
+    const wrap = document.getElementById('plot1Wrap');
+    const insp = document.getElementById('plot1Inspector');
+    wrap.innerHTML = svg;
+
+    wrap.querySelectorAll('.p1-item').forEach(el => {
+      const update = e => {
+        const d = el.dataset;
+        insp.innerHTML = `<span><strong>${d.side} (${d.color}):</strong> ${d.why}</span><span class="inspector-mono">${d.k}/${d.n} (${d.pct}%, CI ${d.ci})</span>`;
+        showTip(e, `
+          <div class="tt-title">${d.side}: ${d.color}</div>
+          <div class="tt-mono">${d.k} / ${d.n} papers (${d.pct}%)</div>
+          <div class="tt-mono">95% Wilson CI: ${d.ci}</div>
+        `);
+      };
+      el.addEventListener('mousemove', update);
+      el.addEventListener('click', update);
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  /* =========================================================
+     PLOT 2: THE POLARITY TUG-OF-WAR (BY SPECIALIZATION)
+     ========================================================= */
+  const PLOT2_DATA = [
+    {
+      "field": "Clinical genetics",
+      "rbLeft": {
+        "pct": 100.0,
+        "k": 28,
+        "n": 28
+      },
+      "rbRight": {
+        "pct": 0.0,
+        "k": 0,
+        "n": 28
+      },
+      "allLeft": {
+        "pct": 62.2,
+        "k": 28,
+        "n": 45
+      },
+      "allRight": {
+        "pct": 0.0,
+        "k": 0,
+        "n": 45
+      },
+      "extra": "Red-Green: 12, Other: 5",
+      "driver": "Looking for what a person was born with. Compared with cancer papers, Fisher p = 1.0e-15."
+    },
+    {
+      "field": "Population & mosaicism",
+      "rbLeft": {
+        "pct": 58.6,
+        "k": 17,
+        "n": 29
+      },
+      "rbRight": {
+        "pct": 41.4,
+        "k": 12,
+        "n": 29
+      },
+      "allLeft": {
+        "pct": 34.0,
+        "k": 17,
+        "n": 50
+      },
+      "allRight": {
+        "pct": 24.0,
+        "k": 12,
+        "n": 50
+      },
+      "extra": "Red-Green: 6, Other: 15",
+      "driver": "A mix, leaning blue for gains."
+    },
+    {
+      "field": "Hematology",
+      "rbLeft": {
+        "pct": 44.2,
+        "k": 23,
+        "n": 52
+      },
+      "rbRight": {
+        "pct": 55.8,
+        "k": 29,
+        "n": 52
+      },
+      "allLeft": {
+        "pct": 37.7,
+        "k": 23,
+        "n": 61
+      },
+      "allRight": {
+        "pct": 47.5,
+        "k": 29,
+        "n": 61
+      },
+      "extra": "Red-Green: 5, Other: 4",
+      "driver": "Blood cancers sit between the two camps. Compared with other cancer papers, Fisher p = 4.7e-4."
+    },
+    {
+      "field": "Tools",
+      "rbLeft": {
+        "pct": 24.3,
+        "k": 9,
+        "n": 37
+      },
+      "rbRight": {
+        "pct": 75.7,
+        "k": 28,
+        "n": 37
+      },
+      "allLeft": {
+        "pct": 18.8,
+        "k": 9,
+        "n": 48
+      },
+      "allRight": {
+        "pct": 58.3,
+        "k": 28,
+        "n": 48
+      },
+      "extra": "Red-Green: 4, Other: 7",
+      "driver": "Tools mostly follow the cancer habit."
+    },
+    {
+      "field": "Cancer",
+      "rbLeft": {
+        "pct": 13.0,
+        "k": 7,
+        "n": 54
+      },
+      "rbRight": {
+        "pct": 87.0,
+        "k": 47,
+        "n": 54
+      },
+      "allLeft": {
+        "pct": 10.8,
+        "k": 7,
+        "n": 65
+      },
+      "allRight": {
+        "pct": 72.3,
+        "k": 47,
+        "n": 65
+      },
+      "extra": "Red-Green: 2, Other: 9",
+      "driver": "Compared with clinical genetics papers, Fisher p = 1.0e-15."
+    }
+  ];
+
+  let plot2Mode = 'rb';
+
+  function renderPlot2() {
+    const W = 780, H = 250;
+    const labelW = 195;
+    const cx = labelW + (W - labelW) / 2;
+    const maxLen = 230;
+    const rowH = 40;
+    const topPad = 38;
+
+    let svg = `<svg viewBox="-22 0 ${W + 22} ${H}" width="100%" style="display:block;min-width:560px">`;
+    svg += `<text x="${cx - 10}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--blue)">&#8592; Blue-Gain / Red-Loss (clinical)</text>`;
+    svg += `<text x="${cx + 10}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--red)">Red-Gain / Blue-Loss (cancer) &#8594;</text>`;
+    svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 10}" stroke="var(--line)" stroke-width="1.5"></line>`;
+
+    PLOT2_DATA.forEach((d, i) => {
+      const y = topPad + i * rowH + 16;
+      const L = plot2Mode === 'rb' ? d.rbLeft : d.allLeft;
+      const R = plot2Mode === 'rb' ? d.rbRight : d.allRight;
+      const lLen = (L.pct / 100) * maxLen;
+      const rLen = (R.pct / 100) * maxLen;
+
+      svg += `<text x="${labelW - 10}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+
+      if (L.pct > 0) {
+        svg += `
+          <g class="interactive-item p2-item" data-field="${d.field}" data-side="Blue-Gain / Red-Loss" data-k="${L.k}" data-n="${L.n}" data-pct="${L.pct}" data-extra="${d.extra}" data-driver="${d.driver}">
+            <path d="${leftArrowPath(cx - 2, y, lLen, 22)}" fill="var(--blue)" opacity="0.9"></path>
+            <text x="${cx - 8 - lLen}" y="${y + 4}" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink)">${L.pct.toFixed(1)}%</text>
+          </g>
+        `;
+      }
+
+      if (R.pct > 0) {
+        svg += `
+          <g class="interactive-item p2-item" data-field="${d.field}" data-side="Red-Gain / Blue-Loss" data-k="${R.k}" data-n="${R.n}" data-pct="${R.pct}" data-extra="${d.extra}" data-driver="${d.driver}">
+            <path d="${rightArrowPath(cx + 2, y, rLen, 22)}" fill="var(--red)" opacity="0.9"></path>
+            <text x="${cx + 8 + rLen}" y="${y + 4}" text-anchor="start" font-size="12" font-weight="600" fill="var(--ink)">${R.pct.toFixed(1)}%</text>
+          </g>
+        `;
+      }
+    });
+
+    svg += `</svg>`;
+    const wrap = document.getElementById('plot2Wrap');
+    const insp = document.getElementById('plot2Inspector');
+    wrap.innerHTML = svg;
+
+    wrap.querySelectorAll('.p2-item').forEach(el => {
+      const update = e => {
+        const d = el.dataset;
+        insp.innerHTML = `<span><strong>${d.field} (${d.side}):</strong> ${d.driver}</span><span class="inspector-mono">${d.k}/${d.n} (${d.pct}%) | ${d.extra}</span>`;
+        showTip(e, `
+          <div class="tt-title">${d.field}</div>
+          <div>${d.side}</div>
+          <div class="tt-mono">${d.k} / ${d.n} papers (${d.pct}%)</div>
+          <div class="tt-mono">${d.extra}</div>
+        `);
+      };
+      el.addEventListener('mousemove', update);
+      el.addEventListener('click', update);
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  document.querySelectorAll('#plot2Toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      plot2Mode = btn.dataset.mode;
+      document.querySelectorAll('#plot2Toggle button').forEach(b => b.classList.toggle('active', b === btn));
+      renderPlot2();
+    });
+  });
+
+  /* =========================================================
+     PLOT 3: FIELD FINGERPRINTS & CN-LOH CHAOS
+     ========================================================= */
+  const LOH_PAL = {
+    Green: 'var(--green)',
+    Yellow: '#e6b800',
+    Purple: 'var(--purple)',
+    Blue: 'var(--blue)',
+    Gray: '#808080',
+    Orange: '#ff7f0e',
+    Pink: '#e377c2',
+    Brown: '#8c564b',
+    Black: '#0c0c0c',
+    Red: 'var(--red)',
+    Other: '#b5afa6'
+  };
+
+  const PLOT3_DATA = [
+    {
+      "field": "Clinical genetics",
+      "nLoh": 6,
+      "loss": {
+        "color": "Red",
+        "hex": "var(--red)",
+        "pct": 84.4
+      },
+      "gain": {
+        "color": "Blue",
+        "hex": "var(--blue)",
+        "pct": 64.4
+      },
+      "note": "All six go purple.",
+      "loh": [
+        {
+          "l": "Purple",
+          "k": 6,
+          "pct": 100.0
+        }
+      ]
+    },
+    {
+      "field": "Population & mosaicism",
+      "nLoh": 6,
+      "loss": {
+        "color": "Red",
+        "hex": "var(--red)",
+        "pct": 40.0
+      },
+      "gain": {
+        "color": "Blue",
+        "hex": "var(--blue)",
+        "pct": 38.0
+      },
+      "note": "Yellow or green, only six papers show it.",
+      "loh": [
+        {
+          "l": "Yellow",
+          "k": 4,
+          "pct": 66.7
+        },
+        {
+          "l": "Green",
+          "k": 2,
+          "pct": 33.3
+        }
+      ]
+    },
+    {
+      "field": "Hematology",
+      "nLoh": 15,
+      "loss": {
+        "color": "Blue",
+        "hex": "var(--blue)",
+        "pct": 50.8
+      },
+      "gain": {
+        "color": "Red",
+        "hex": "var(--red)",
+        "pct": 54.1
+      },
+      "note": "Yellow first, then green and purple.",
+      "loh": [
+        {
+          "l": "Yellow",
+          "k": 6,
+          "pct": 40.0
+        },
+        {
+          "l": "Green",
+          "k": 4,
+          "pct": 26.7
+        },
+        {
+          "l": "Purple",
+          "k": 4,
+          "pct": 26.7
+        },
+        {
+          "l": "Blue",
+          "k": 1,
+          "pct": 6.7
+        }
+      ]
+    },
+    {
+      "field": "Tools",
+      "nLoh": 11,
+      "loss": {
+        "color": "Blue",
+        "hex": "var(--blue)",
+        "pct": 60.4
+      },
+      "gain": {
+        "color": "Red",
+        "hex": "var(--red)",
+        "pct": 62.5
+      },
+      "note": "Eleven papers, seven colors.",
+      "loh": [
+        {
+          "l": "Green",
+          "k": 3,
+          "pct": 27.3
+        },
+        {
+          "l": "Orange",
+          "k": 2,
+          "pct": 18.2
+        },
+        {
+          "l": "Pink",
+          "k": 2,
+          "pct": 18.2
+        },
+        {
+          "l": "Purple",
+          "k": 1,
+          "pct": 9.1
+        },
+        {
+          "l": "Black",
+          "k": 1,
+          "pct": 9.1
+        },
+        {
+          "l": "Blue",
+          "k": 1,
+          "pct": 9.1
+        },
+        {
+          "l": "Red",
+          "k": 1,
+          "pct": 9.1
+        }
+      ]
+    },
+    {
+      "field": "Cancer",
+      "nLoh": 14,
+      "loss": {
+        "color": "Blue",
+        "hex": "var(--blue)",
+        "pct": 78.5
+      },
+      "gain": {
+        "color": "Red",
+        "hex": "var(--red)",
+        "pct": 77.3
+      },
+      "note": "Green is the favorite, which clashes with red gains for many readers.",
+      "loh": [
+        {
+          "l": "Green",
+          "k": 9,
+          "pct": 64.3
+        },
+        {
+          "l": "Gray",
+          "k": 4,
+          "pct": 28.6
+        },
+        {
+          "l": "Brown",
+          "k": 1,
+          "pct": 7.1
+        }
+      ]
+    }
+  ];
+
+  function renderPlot3() {
+    const legendKeys = ['Green', 'Yellow', 'Purple', 'Blue', 'Gray', 'Orange', 'Pink', 'Other'];
+    document.getElementById('plot3Legend').innerHTML = legendKeys.map(k =>
+      `<span class="legend-item"><span class="legend-box" style="background:${LOH_PAL[k]}"></span>${k}</span>`
+    ).join('');
+
+    const W = 780, H = 250;
+    const labelW = 190;
+    const arrowCx = labelW + 100;
+    const arrowMax = 72;
+    const barX = labelW + 215;
+    const barW = W - barX - 10;
+    const rowH = 40;
+    const topPad = 36;
+
+    let svg = `<svg viewBox="-22 0 ${W + 22} ${H}" width="100%" style="display:block;min-width:580px">`;
+    svg += `<text x="${arrowCx}" y="18" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--mut)">&#8592; Top loss | top gain &#8594;</text>`;
+    svg += `<text x="${barX + barW / 2}" y="18" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--mut)">What color is CN-LOH?</text>`;
+    svg += `<line x1="${arrowCx}" y1="26" x2="${arrowCx}" y2="${H - 10}" stroke="var(--line)" stroke-width="1.2"></line>`;
+
+    PLOT3_DATA.forEach((d, i) => {
+      const y = topPad + i * rowH + 16;
+      svg += `<text x="${labelW - 10}" y="${y + 4}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${d.field}</text>`;
+
+      // Left arrow: dominant Loss
+      const lLen = (d.loss.pct / 100) * arrowMax;
+      svg += `
+        <g class="interactive-item p3-arrow" data-field="${d.field}" data-ev="Dominant Loss" data-col="${d.loss.color}" data-pct="${d.loss.pct}" data-note="${d.note}">
+          <path d="${leftArrowPath(arrowCx - 2, y, lLen, 20)}" fill="${d.loss.hex}" opacity="0.9"></path>
+          <text x="${arrowCx - 6 - lLen}" y="${y + 3.5}" text-anchor="end" font-size="11" fill="var(--mut)">${d.loss.pct.toFixed(0)}%</text>
+        </g>
+      `;
+
+      // Right arrow: dominant Gain
+      const gLen = (d.gain.pct / 100) * arrowMax;
+      svg += `
+        <g class="interactive-item p3-arrow" data-field="${d.field}" data-ev="Dominant Gain" data-col="${d.gain.color}" data-pct="${d.gain.pct}" data-note="${d.note}">
+          <path d="${rightArrowPath(arrowCx + 2, y, gLen, 20)}" fill="${d.gain.hex}" opacity="0.9"></path>
+          <text x="${arrowCx + 6 + gLen}" y="${y + 3.5}" text-anchor="start" font-size="11" fill="var(--mut)">${d.gain.pct.toFixed(0)}%</text>
+        </g>
+      `;
+
+      // CN-LOH stacked bar
+      let x = barX;
+      d.loh.forEach(seg => {
+        const sw = (seg.pct / 100) * barW;
+        const fill = LOH_PAL[seg.l] || '#b5afa6';
+        const txtCol = seg.l === 'Yellow' ? '#111111' : '#ffffff';
+        svg += `
+          <g class="interactive-item p3-loh" data-field="${d.field}" data-col="${seg.l}" data-k="${seg.k}" data-n="${d.nLoh}" data-pct="${seg.pct}" data-note="${d.note}">
+            <rect x="${x}" y="${y - 10}" width="${sw}" height="20" fill="${fill}" stroke="#ffffff" stroke-width="1"></rect>
+            ${sw > 30 ? `<text x="${x + sw / 2}" y="${y + 3.5}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${txtCol}">${seg.pct.toFixed(0)}%</text>` : ''}
+          </g>
+        `;
+        x += sw;
+      });
+    });
+
+    svg += `</svg>`;
+    const wrap = document.getElementById('plot3Wrap');
+    const insp = document.getElementById('plot3Inspector');
+    wrap.innerHTML = svg;
+
+    wrap.querySelectorAll('.p3-arrow').forEach(el => {
+      const update = e => {
+        const d = el.dataset;
+        insp.innerHTML = `<span><strong>${d.field} (${d.ev}):</strong> ${d.col} (${d.pct}%). ${d.note}</span><span class="inspector-mono">${d.col} ${d.pct}%</span>`;
+        showTip(e, `<div class="tt-title">${d.field}</div><div>${d.ev}: ${d.col}</div><div class="tt-mono">${d.pct}% of field papers</div>`);
+      };
+      el.addEventListener('mousemove', update);
+      el.addEventListener('click', update);
+      el.addEventListener('mouseleave', hideTip);
+    });
+
+    wrap.querySelectorAll('.p3-loh').forEach(el => {
+      const update = e => {
+        const d = el.dataset;
+        insp.innerHTML = `<span><strong>${d.field} (CN-LOH = ${d.col}):</strong> ${d.note}</span><span class="inspector-mono">${d.k}/${d.n} (${d.pct}%)</span>`;
+        showTip(e, `<div class="tt-title">${d.field} (CN-LOH)</div><div>Color: ${d.col}</div><div class="tt-mono">${d.k} / ${d.n} papers (${d.pct}%)</div>`);
+      };
+      el.addEventListener('mousemove', update);
+      el.addEventListener('click', update);
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  /* =========================================================
+     PLOT 4: THE COLLAPSE OF RED-GREEN (2004-2026)
+     ========================================================= */
+  const PLOT4_ERAS = [
+    {
+      "era": "2004-2015",
+      "n": 74,
+      "rgPct": 25.7,
+      "rgK": 19,
+      "rbTotal": 63.5,
+      "bgRl": {
+        "pct": 20.3,
+        "k": 15
+      },
+      "rgBl": {
+        "pct": 43.2,
+        "k": 32
+      },
+      "other": {
+        "pct": 10.8,
+        "k": 8
+      },
+      "policy": "Red-green, inherited from microarray dyes, was common."
+    },
+    {
+      "era": "2016-2020",
+      "n": 82,
+      "rgPct": 9.8,
+      "rgK": 8,
+      "rbTotal": 73.2,
+      "bgRl": {
+        "pct": 34.1,
+        "k": 28
+      },
+      "rgBl": {
+        "pct": 39.0,
+        "k": 32
+      },
+      "other": {
+        "pct": 17.1,
+        "k": 14
+      },
+      "policy": "Red-green is fading. Red-blue takes over."
+    },
+    {
+      "era": "2021-2026",
+      "n": 113,
+      "rgPct": 1.8,
+      "rgK": 2,
+      "rbTotal": 82.3,
+      "bgRl": {
+        "pct": 36.3,
+        "k": 41
+      },
+      "rgBl": {
+        "pct": 46.0,
+        "k": 52
+      },
+      "other": {
+        "pct": 15.9,
+        "k": 18
+      },
+      "policy": "Two red-green papers left."
+    }
+  ];
+
+  function renderPlot4() {
+    document.getElementById('plot4Legend').innerHTML = [
+      { label: 'Red-Green (Legacy)', color: 'var(--green)' },
+      { label: 'Blue-Gain / Red-Loss', color: 'var(--blue)' },
+      { label: 'Red-Gain / Blue-Loss', color: 'var(--red)' },
+      { label: 'Other colors', color: '#9e958b' }
+    ].map(i => `<span class="legend-item"><span class="legend-box" style="background:${i.color}"></span>${i.label}</span>`).join('');
+
+    const W = 780, H = 195;
+    const labelW = 92;
+    const cx = labelW + 215; // Center divider: Left = Red-Green, Right = Red-Blue + Other
+    const rightMax = 380;
+    const rowH = 44;
+    const topPad = 36;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;min-width:560px">`;
+    svg += `<text x="${cx - 10}" y="18" text-anchor="end" font-size="13" font-weight="600" fill="var(--green)">&#8592; Red-green</text>`;
+    svg += `<text x="${cx + 10}" y="18" text-anchor="start" font-size="13" font-weight="600" fill="var(--ink)">Red-blue and others &#8594;</text>`;
+    svg += `<line x1="${cx}" y1="26" x2="${cx}" y2="${H - 12}" stroke="var(--line)" stroke-width="1.5"></line>`;
+
+    PLOT4_ERAS.forEach((eObj, i) => {
+      const y = topPad + i * rowH + 18;
+      svg += `<text x="${labelW - 10}" y="${y + 1}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${eObj.era}</text>`;
+      svg += `<text x="${labelW - 10}" y="${y + 13}" text-anchor="end" font-size="11" fill="var(--mut)">n = ${eObj.n}</text>`;
+
+      // Left arrow: Red-Green
+      const rgLen = (eObj.rgPct / 100) * rightMax; // same scale as the right side
+      svg += `
+        <g class="interactive-item p4-item" data-era="${eObj.era}" data-cat="Legacy Red-Green" data-k="${eObj.rgK}" data-n="${eObj.n}" data-pct="${eObj.rgPct}" data-policy="${eObj.policy}">
+          <path d="${leftArrowPath(cx - 2, y, rgLen, 24)}" fill="var(--green)" opacity="0.9"></path>
+          <text x="${cx - 8 - rgLen}" y="${y + 4}" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink)">${eObj.rgPct.toFixed(1)}%</text>
+        </g>
+      `;
+
+      // Right stacked segments ending in a right-pointing arrow
+      const w1 = (eObj.bgRl.pct / 100) * rightMax;
+      const w2 = (eObj.rgBl.pct / 100) * rightMax;
+      const w3 = (eObj.other.pct / 100) * rightMax;
+
+      // Segment 1: Blue-Gain / Red-Loss
+      svg += `
+        <g class="interactive-item p4-item" data-era="${eObj.era}" data-cat="Blue-Gain / Red-Loss" data-k="${eObj.bgRl.k}" data-n="${eObj.n}" data-pct="${eObj.bgRl.pct}" data-policy="${eObj.policy}">
+          <rect x="${cx + 2}" y="${y - 12}" width="${w1}" height="24" fill="var(--blue)" stroke="#ffffff" stroke-width="1"></rect>
+          ${w1 > 34 ? `<text x="${cx + 2 + w1 / 2}" y="${y + 4}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#ffffff">${eObj.bgRl.pct.toFixed(1)}%</text>` : ''}
+        </g>
+      `;
+
+      // Segment 2: Red-Gain / Blue-Loss
+      svg += `
+        <g class="interactive-item p4-item" data-era="${eObj.era}" data-cat="Red-Gain / Blue-Loss" data-k="${eObj.rgBl.k}" data-n="${eObj.n}" data-pct="${eObj.rgBl.pct}" data-policy="${eObj.policy}">
+          <rect x="${cx + 2 + w1}" y="${y - 12}" width="${w2}" height="24" fill="var(--red)" stroke="#ffffff" stroke-width="1"></rect>
+          ${w2 > 34 ? `<text x="${cx + 2 + w1 + w2 / 2}" y="${y + 4}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#ffffff">${eObj.rgBl.pct.toFixed(1)}%</text>` : ''}
+        </g>
+      `;
+
+      // Segment 3: Other colors (arrow tip)
+      svg += `
+        <g class="interactive-item p4-item" data-era="${eObj.era}" data-cat="Other colors" data-k="${eObj.other.k}" data-n="${eObj.n}" data-pct="${eObj.other.pct}" data-policy="${eObj.policy}">
+          <path d="${rightArrowPath(cx + 2 + w1 + w2, y, Math.max(16, w3), 24)}" fill="#9e958b" stroke="#ffffff" stroke-width="1"></path>
+          <text x="${cx + 8 + w1 + w2 + Math.max(16, w3)}" y="${y + 4}" text-anchor="start" font-size="12" font-weight="600" fill="var(--ink)">${eObj.rbTotal.toFixed(1)}% R/B</text>
+        </g>
+      `;
+    });
+
+    svg += `</svg>`;
+    const wrap = document.getElementById('plot4Wrap');
+    const insp = document.getElementById('plot4Inspector');
+    wrap.innerHTML = svg;
+
+    wrap.querySelectorAll('.p4-item').forEach(el => {
+      const update = e => {
+        const d = el.dataset;
+        insp.innerHTML = `<span><strong>${d.era} (${d.cat}):</strong> ${d.policy}</span><span class="inspector-mono">${d.k}/${d.n} (${d.pct}%)</span>`;
+        showTip(e, `<div class="tt-title">${d.era}: ${d.cat}</div><div class="tt-mono">${d.k} / ${d.n} papers (${d.pct}%)</div>`);
+      };
+      el.addEventListener('mousemove', update);
+      el.addEventListener('click', update);
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  /* =========================================================
+     SECTION 3: INTERACTIVE CHROMOSOME PALETTE SANDBOX
+     ========================================================= */
+  const CVD_MATRICES = {
+    normal: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    deuteranopia: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881],
+    protanopia: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+    tritanopia: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900],
+    grayscale: [0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722]
+  };
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbToHex(r, g, b) {
+    const c = v => Math.max(0, Math.min(255, Math.round(v)));
+    return '#' + [c(r), c(g), c(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  function simColor(hex, mode) {
+    if (mode === 'normal') return hex;
+    const [r, g, b] = hexToRgb(hex);
+    const m = CVD_MATRICES[mode];
+    return rgbToHex(m[0]*r + m[1]*g + m[2]*b, m[3]*r + m[4]*g + m[5]*b, m[6]*r + m[7]*g + m[8]*b);
+  }
+  function colorDist(h1, h2) {
+    const [r1, g1, b1] = hexToRgb(h1);
+    const [r2, g2, b2] = hexToRgb(h2);
+    return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
+  }
+
+  const PRESETS = [
+    { id: 'onc',    label: 'Cancer', gain: '#d62728', loss: '#1f77b4', loh: '#2ca02c' },
+    { id: 'clin',   label: 'Clinical',    gain: '#1f77b4', loss: '#d62728', loh: '#8c56b8' },
+    { id: 'mocha',  label: 'Biobank (MoChA)',     gain: '#d62728', loss: '#1f77b4', loh: '#e69f00' },
+    { id: 'safe',   label: 'Colorblind-friendly',    gain: '#d55e00', loss: '#0072b2', loh: '#e69f00' },
+    { id: 'legacy', label: '2010 called',   gain: '#2ca02c', loss: '#d62728', loh: '#1f77b4' }
+  ];
+
+  const labState = {
+    gain: '#d62728',
+    loss: '#1f77b4',
+    loh: '#2ca02c',
+    vision: 'normal',
+    redundant: false,
+    preset: 'onc'
+  };
+
+  const SEGMENTS = [
+    { type: 'normal', x0: 0.00, x1: 0.14, log2: 0.0 },
+    { type: 'loss',   x0: 0.14, x1: 0.34, log2: -0.70, label: 'Loss',   sym: '-' },
+    { type: 'normal', x0: 0.34, x1: 0.44, log2: 0.0 },
+    { type: 'gain',   x0: 0.44, x1: 0.66, log2: 0.52,  label: 'Gain',   sym: '+' },
+    { type: 'normal', x0: 0.66, x1: 0.74, log2: 0.0 },
+    { type: 'loh',    x0: 0.74, x1: 0.92, log2: 0.0,   label: 'CN-LOH', sym: '=' },
+    { type: 'normal', x0: 0.92, x1: 1.00, log2: 0.0 }
+  ];
+
+  function mulberry32(a) {
+    return function () {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(rng) {
+    let u = 0, v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  const chrPoints = [];
+  (function initPoints() {
+    const rng = mulberry32(9021);
+    const N = 420;
+    for (let i = 0; i < N; i++) {
+      const x = (i + 0.5) / N;
+      const seg = SEGMENTS.find(s => x >= s.x0 && x <= s.x1) || SEGMENTS[0];
+      const log2 = seg.log2 + gauss(rng) * 0.11;
+      let baf;
+      const r = rng();
+      if (r < 0.18) baf = 0.02 + Math.abs(gauss(rng) * 0.015);
+      else if (r < 0.36) baf = 0.98 - Math.abs(gauss(rng) * 0.015);
+      else if (seg.type === 'normal') baf = 0.5 + gauss(rng) * 0.04;
+      else if (seg.type === 'loss') baf = (rng() < 0.5 ? 0.09 : 0.91) + gauss(rng) * 0.03;
+      else if (seg.type === 'gain') baf = (rng() < 0.5 ? 0.33 : 0.67) + gauss(rng) * 0.035;
+      else baf = (rng() < 0.5 ? 0.06 : 0.94) + gauss(rng) * 0.025;
+      chrPoints.push({ x, log2, baf: Math.max(0.005, Math.min(0.995, baf)), type: seg.type });
+    }
+  })();
+
+  function drawSandbox() {
+    const canvas = document.getElementById('chrCanvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const W = rect.width, H = rect.height;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const padL = 48, padR = 16;
+    const plotW = W - padL - padR;
+    const topY = 24, topH = H * 0.36;
+    const bafY = topY + topH + 24, bafH = H * 0.31;
+    const ideoY = bafY + bafH + 22, ideoH = 16;
+
+    const cGain = simColor(labState.gain, labState.vision);
+    const cLoss = simColor(labState.loss, labState.vision);
+    const cLoh  = simColor(labState.loh,  labState.vision);
+    const colOf = t => t === 'gain' ? cGain : t === 'loss' ? cLoss : t === 'loh' ? cLoh : '#999999';
+
+    const yLog = v => topY + topH * (1 - (v + 1.3) / 2.4);
+    const yBaf = v => bafY + bafH * (1 - v);
+
+    // Grids
+    ctx.strokeStyle = '#e4e4e4';
+    ctx.lineWidth = 1;
+    [-1, 0, 1].forEach(v => {
+      const y = yLog(v);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillStyle = '#666666';
+      ctx.font = '10px Helvetica, Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(v > 0 ? `+${v}` : `${v}`, padL - 6, y);
+    });
+    [0, 0.5, 1].forEach(v => {
+      const y = yBaf(v);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillStyle = '#666666';
+      ctx.font = '10px Helvetica, Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(v.toFixed(1), padL - 6, y);
+    });
+
+    ctx.fillStyle = '#111111';
+    ctx.font = '600 12px Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Log2 Ratio', padL, topY - 10);
+    ctx.fillText('B-Allele Frequency (BAF)', padL, bafY - 10);
+
+    // Scatter
+    chrPoints.forEach(pt => {
+      const px = padL + pt.x * plotW;
+      ctx.fillStyle = colOf(pt.type);
+      ctx.globalAlpha = pt.type === 'normal' ? 0.32 : 0.75;
+      ctx.beginPath(); ctx.arc(px, yLog(Math.max(-1.3, Math.min(1.1, pt.log2))), 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, yBaf(pt.baf), 1.8, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Segment lines
+    SEGMENTS.forEach(s => {
+      const x0 = padL + s.x0 * plotW;
+      const x1 = padL + s.x1 * plotW;
+      const y = yLog(s.log2);
+      ctx.strokeStyle = s.type === 'normal' ? '#777777' : colOf(s.type);
+      ctx.lineWidth = s.type === 'normal' ? 1.4 : 3.2;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+
+      if (s.type !== 'normal') {
+        const cx = (x0 + x1) / 2;
+        const ly = s.type === 'loss' ? y + 15 : y - 13;
+        ctx.fillStyle = colOf(s.type);
+        ctx.font = '600 12px Helvetica, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(labState.redundant ? `${s.sym} ${s.label}` : s.label, cx, ly);
+      }
+    });
+
+    // Ideogram
+    ctx.fillStyle = '#eeeeee';
+    ctx.strokeStyle = '#c4c4c4';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(padL, ideoY, plotW, ideoH, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    SEGMENTS.forEach(s => {
+      if (s.type === 'normal') return;
+      const x0 = padL + s.x0 * plotW;
+      const sw = (s.x1 - s.x0) * plotW;
+      const yOff = labState.redundant ? (s.type === 'gain' ? -3 : s.type === 'loss' ? 3 : 0) : 0;
+      ctx.fillStyle = colOf(s.type);
+      ctx.fillRect(x0, ideoY + 2 + yOff, sw, ideoH - 4);
+      if (labState.redundant) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 11px Helvetica, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(s.sym, x0 + sw / 2, ideoY + ideoH / 2 + yOff);
+      }
+    });
+
+    ctx.fillStyle = '#666666';
+    ctx.font = '10px Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('chr7', padL - 6, ideoY + ideoH / 2);
+  }
+
+  function updateVerdict() {
+    const pairs = [['Gain', 'Loss', 'gain', 'loss'], ['Gain', 'CN-LOH', 'gain', 'loh'], ['Loss', 'CN-LOH', 'loss', 'loh']];
+    const clashes = pairs.filter(([, , a, b]) => ['deuteranopia', 'protanopia'].some(v =>
+      colorDist(simColor(labState[a], v), simColor(labState[b], v)) < 68)).map(([A, B]) => `${A} and ${B}`);
+    $('verdictBadge').innerHTML = clashes.length
+      ? `<strong>Hmm, not for everybody.</strong>${clashes.join(', ')} look too similar if you don’t see red or green well. ${labState.redundant ? 'Good thing you added the signs.' : 'Add the + − = signs, or pick something else.'}`
+      : '<strong>This one works.</strong>All three stay apart, also for people who don’t see red or green well.';
+  }
+
+  function setLabPalette(gain, loss, loh, presetId) {
+    labState.gain = gain;
+    labState.loss = loss;
+    labState.loh = loh;
+    labState.preset = presetId || null;
+    document.getElementById('colorGain').value = gain;
+    document.getElementById('colorLoss').value = loss;
+    document.getElementById('colorLoh').value = loh;
+    document.querySelectorAll('#presetButtons button').forEach(b => b.classList.toggle('active', b.dataset.id === labState.preset));
+    drawSandbox();
+    updateVerdict();
+  }
+
+  function renderPresets() {
+    const wrap = $('presetButtons');
+    wrap.innerHTML = '';
+    PRESETS.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'chip' + (p.id === labState.preset ? ' active' : '');
+      btn.dataset.id = p.id;
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => setLabPalette(p.gain, p.loss, p.loh, p.id));
+      wrap.appendChild(btn);
+    });
+  }
+  renderPresets();
+
+  ['colorGain', 'colorLoss', 'colorLoh'].forEach(id => {
+    document.getElementById(id).addEventListener('input', e => {
+      if (id === 'colorGain') labState.gain = e.target.value;
+      if (id === 'colorLoss') labState.loss = e.target.value;
+      if (id === 'colorLoh')  labState.loh  = e.target.value;
+      labState.preset = null;
+      document.querySelectorAll('#presetButtons button').forEach(b => b.classList.remove('active'));
+      drawSandbox();
+      updateVerdict();
+    });
+  });
+
+  document.querySelectorAll('#visionButtons button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      labState.vision = btn.dataset.vision;
+      document.querySelectorAll('#visionButtons button').forEach(b => b.classList.toggle('active', b === btn));
+      drawSandbox();
+    });
+  });
+
+  document.getElementById('redundantToggle').addEventListener('change', e => {
+    labState.redundant = e.target.checked;
+    drawSandbox();
+    updateVerdict();
+  });
+
+  window.addEventListener('resize', drawSandbox);
+
+  /* =========================================================
+     SECTION 5: REFERENCES SORTED BY FIELD
+     ========================================================= */
+  // Checked against Europe PMC, December 2026. Sorted by citations. Colors as reported by Gemini.
+  const REFERENCES = [
+    { group: "Clinical genetics", items: [
+      {"title": "Sporadic autism exomes reveal a highly interconnected protein network of de novo mutations", "by": "O'Roak et al., Nature 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3350576/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "A copy number variation morbidity map of developmental delay", "by": "Cooper et al., Nat Genet 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3171215/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Multiple recurrent de novo CNVs, including duplications of the 7q11.23 Williams syndrome region, are strongly associated with autism", "by": "Sanders et al., Neuron 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3939065/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "A microhomology-mediated break-induced replication model for the origin of human copy number variation", "by": "Hastings et al., PLoS Genet 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2621351/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "A recurrent 16p12.1 microdeletion supports a two-hit model for severe developmental delay", "by": "Girirajan et al., Nat Genet 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2847896/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Genomic and epigenetic evidence for oxytocin receptor deficiency in autism", "by": "Gregory et al., BMC Med 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2774338/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "The DNA replication FoSTeS/MMBIR mechanism can generate genomic, genic and exonic complex rearrangements in humans", "by": "Zhang et al., Nat Genet 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4461229/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Chromosome catastrophes involve replication mechanisms generating complex genomic rearrangements", "by": "Liu et al., Cell 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3242451/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Rare chromosomal deletions and duplications in attention-deficit hyperactivity disorder: a genome-wide analysis", "by": "Williams et al., Lancet 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2965350/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Genome-wide copy number variation in epilepsy: novel susceptibility loci in idiopathic generalized and focal epilepsies", "by": "Mefford et al., PLoS Genet 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2873910/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Genetic and functional analyses of SHANK2 mutations suggest a multiple hit model of autism spectrum disorders", "by": "Leblond et al., PLoS Genet 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3276563/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "De novo genic mutations among a Chinese autism spectrum disorder cohort", "by": "Wang et al., Nat Commun 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5105161/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genome-wide analyses of exonic copy number variants in a family-based study point to novel autism susceptibility genes", "by": "Bucan et al., PLoS Genet 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2695001/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Prenatal diagnosis by chromosomal microarray analysis", "by": "Levy et al., Fertil Steril 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5856154/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "C9orf72 Hexanucleotide Expansions Are Associated with Altered Endoplasmic Reticulum Calcium Homeostasis and Stress Granule Formation in Induced Pluripotent Stem Cell-Derived Neurons from Patients with Amyotrophic Lateral Sclerosis and Frontotemporal Dementia", "by": "Dafinca et al., Stem Cells 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4979662/", "tag": "Gain: Green / Loss: Orange"},
+      {"title": "The copy number variation landscape of congenital anomalies of the kidney and urinary tract", "by": "Verbitsky et al., Nat Genet 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6668343/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "A discovery resource of rare copy number variations in individuals with autism spectrum disorder", "by": "Prasad et al., G3 (Bethesda) 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3516488/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genetic heterogeneity in Cornelia de Lange syndrome (CdLS) and CdLS-like phenotypes with observed and predicted levels of mosaicism", "by": "Ansari et al., J Med Genet 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4173748/", "tag": "Gain: Blue / Loss: Pink"},
+      {"title": "From cytogenetics to cytogenomics: whole-genome sequencing as a first-line test comprehensively captures the diverse spectrum of disease-causing genetic variation underlying intellectual disability", "by": "Lindstrand et al., Genome Med 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6836550/", "tag": "Gain: Black / Loss: Purple"},
+      {"title": "Cytogenomic identification and long-read single molecule real-time (SMRT) sequencing of a <i>Bardet-Biedl Syndrome 9</i> (<i>BBS9</i>) deletion", "by": "Reiner et al., NPJ Genom Med 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5778042/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "An innovative strategy for the molecular diagnosis of Usher syndrome identifies causal biallelic mutations in 93% of European patients", "by": "Bonnet et al., Eur J Hum Genet 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5117943/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Low-pass genome sequencing versus chromosomal microarray analysis: implementation in prenatal diagnosis", "by": "Wang et al., Genet Med 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7042067/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Clinical exome sequencing as the first-tier test for diagnosing developmental disorders covering both CNV and SNV: a Chinese cohort", "by": "Dong et al., J Med Genet 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7418612/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Chromosomal contacts connect loci associated with autism, BMI and head circumference phenotypes", "by": "Loviglio et al., Mol Psychiatry 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5508252/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Refining the 22q11.2 deletion breakpoints in DiGeorge syndrome by aCGH", "by": "Bittel et al., Cytogenet Genome Res 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2919456/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Mosaic structural variation in children with developmental disorders", "by": "King et al., Hum Mol Genet 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4406290/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "The phenotype of recurrent 10q22q23 deletions and duplications", "by": "van Bon et al., Eur J Hum Genet 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3060324/", "tag": "Gain: Red / Loss: Red"},
+      {"title": "A Variety of Alu-Mediated Copy Number Variations Can Underlie IL-12Rβ1 Deficiency", "by": "Rosain et al., J Clin Immunol 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6329663/", "tag": "Gain: Brown / Loss: Red"},
+      {"title": "An estimation of the prevalence of genomic disorders using chromosomal microarray data", "by": "Gillentine et al., J Hum Genet 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6019170/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Noncoding variants alter GATA2 expression in rhombomere 4 motor neurons and cause dominant hereditary congenital facial paresis", "by": "Tenney et al., Nat Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10335940/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Population-Based Risk of Psychiatric Disorders Associated With Recurrent Copy Number Variants", "by": "Vaez et al., JAMA Psychiatry 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11209205/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "A burden of rare copy number variants in obsessive-compulsive disorder", "by": "Halvorsen et al., Mol Psychiatry 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11919692/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Neurodevelopmental Disorders in Patients With Complex Phenotypes and Potential Complex Genetic Basis Involving Non-Coding Genes, and Double CNVs", "by": "Servetti et al., Front Genet 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8490884/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Optical genome mapping for detection of chromosomal aberrations in prenatal diagnosis", "by": "Zhang et al., Acta Obstet Gynecol Scand 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10378017/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Construction of copy number variation landscape and characterization of associated genes in a Bangladeshi cohort of neurodevelopmental disorders", "by": "Akter et al., Front Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10028086/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Comprehensive reanalysis for CNVs in ES data from unsolved rare disease cases results in new diagnoses", "by": "Demidov et al., NPJ Genom Med 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11513043/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Clinical significance and mechanisms associated with segmental UPD", "by": "Papenhausen et al., Mol Cytogenet 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8290618/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Chromosomal microarray analysis for prenatal diagnosis of uniparental disomy: a retrospective study", "by": "Xu et al., Mol Cytogenet 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10826057/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Refining critical regions in 15q24 microdeletion syndrome pertaining to autism", "by": "Liu et al., Am J Med Genet B Neuropsychiatr Genet 2020", "url": "https://doi.org/10.1002/ajmg.b.32778", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "The Identification of Microdeletion and Reciprocal Microduplication in 22q11.2 Using High-Resolution CMA Technology", "by": "Leite et al., Biomed Res Int 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4830712/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Uniparental disomy: expanding the clinical and molecular phenotypes of whole chromosomes", "by": "Chen et al., Front Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10582337/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Case report: Paternal uniparental disomy on chromosome 7 and homozygous <i>SUGCT</i> mutation in a fetus with overweight after birth", "by": "Bu et al., Front Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10619901/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "A Young Boy with 21q21.1 Microdeletion Showing Speech Delay, Spastic Diplegia, and MRI Abnormalities: Original Case Report", "by": "Pavone et al., Glob Med Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10471428/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Clinical significance of regions of homozygosity detection in prenatal chromosomal microarray analysis", "by": "Hao et al., HGG Adv 2026", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12903083/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Clinical and Molecular Presentation of a Patient with Paternal Uniparental Isodisomy of Chromosome 16", "by": "Panchenko et al., Int J Mol Sci 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12429381/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"}
+    ] },
+    { group: "Population & mosaicism", items: [
+      {"title": "An integrated map of structural variation in 2,504 human genomes", "by": "Sudmant et al., Nature 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4617611/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios", "by": "Byrska-Bishop et al., Cell 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9439720/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "A structural variation reference for medical and population genetics", "by": "Collins et al., Nature 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7334194/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Mapping copy number variation by population-scale genome sequencing", "by": "Mills et al., Nature 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3077050/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Detection of mosaic and population-level structural variants with Sniffles2", "by": "Smolka et al., Nat Biotechnol 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11217151/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Detectable clonal mosaicism and its relationship to aging and cancer", "by": "Jacobs et al., Nat Genet 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3372921/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "Population analysis of large copy number variants and hotspots of human genetic disease", "by": "Itsara et al., Am J Hum Genet 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2668011/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Efficient, long term production of monocyte-derived macrophages from human pluripotent stem cells under partly-defined and fully-defined conditions", "by": "van Wilgenburg et al., PLoS One 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3741356/", "tag": "Gain: Green / Loss: Orange"},
+      {"title": "Genome diversity of tuber-bearing <i>Solanum</i> uncovers complex evolutionary history and targets of domestication in the cultivated potato", "by": "Hardigan et al., Proc Natl Acad Sci U S A 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5699086/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Monogenic and polygenic inheritance become instruments for clonal selection", "by": "Loh et al., Nature 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7415571/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Yellow"},
+      {"title": "Single-cell, genome-wide sequencing identifies clonal somatic copy-number variation in the human brain", "by": "Cai et al., Cell Rep 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4272008/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Semi-automated assembly of high-quality diploid human reference genomes", "by": "Jarvis et al., Nature 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9668749/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "The origin and adaptive evolution of domesticated populations of yeast from Far East Asia", "by": "Duan et al., Nat Commun 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6043522/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Frequent aneuploidy in primary human T cells after CRISPR-Cas9 cleavage", "by": "Nahmad et al., Nat Biotechnol 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7613940/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Chromosomal alterations among age-related haematopoietic clones in Japan", "by": "Terao et al., Nature 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7489641/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Yellow"},
+      {"title": "Patterns of genic intolerance of rare copy number variation in 59,898 human exomes", "by": "Ruderfer et al., Nat Genet 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5042837/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Human sex reversal is caused by duplication or deletion of core enhancers upstream of SOX9", "by": "Croft et al., Nat Commun 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6293998/", "tag": "Gain: Gray / Loss: Blue"},
+      {"title": "Increased mutation and gene conversion within human segmental duplications", "by": "Vollger et al., Nature 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10172114/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Dosage sensitivity is a major determinant of human copy number variant pathogenicity", "by": "Rice et al., Nat Commun 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5309798/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "The genomic landscapes of individual melanocytes from human skin", "by": "Tang et al., Nature 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7581540/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Joint mouse-human phenome-wide association to test gene function and disease risk", "by": "Wang et al., Nat Commun 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4740880/", "tag": "Gain: Green / Loss: Blue"},
+      {"title": "SCRaMbLE generates designed combinatorial stochastic diversity in synthetic chromosomes", "by": "Shen et al., Genome Res 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4691749/", "tag": "Gain: Orange / Loss: Gray"},
+      {"title": "Female chromosome X mosaicism is age-related and preferentially affects the inactivated X chromosome", "by": "Machiela et al., Nat Commun 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4909985/", "tag": "colors unclear"},
+      {"title": "Increased risk of genetic and epigenetic instability in human embryonic stem cells associated with specific culture conditions", "by": "Garitaonandia et al., PLoS One 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4340884/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Characterization of missing human genome sequences and copy-number polymorphic insertions", "by": "Kidd et al., Nat Methods 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2875995/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Global genome diversity of the Leishmania donovani complex", "by": "Franssen et al., Elife 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7105377/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Characterization of large structural genetic mosaicism in human autosomes", "by": "Machiela et al., Am J Hum Genet 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4375431/", "tag": "colors unclear"},
+      {"title": "Characteristics of de novo structural changes in the human genome", "by": "Kloosterman et al., Genome Res 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4448676/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Human spermatogenic failure purges deleterious mutation load from the autosomes and both sex chromosomes, including the gene DMRT1", "by": "Lopes et al., PLoS Genet 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3605256/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Comparative genomics of wild type yeast strains unveils important genome diversity", "by": "Carreto et al., BMC Genomics 2008", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2588607/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "The individual and global impact of copy-number variants on complex human traits", "by": "Auwerx et al., Am J Hum Genet 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9069145/", "tag": "Gain: Green / Loss: Orange"},
+      {"title": "High-resolution copy-number variation map reflects human olfactory receptor diversity and evolution", "by": "Hasin et al., PLoS Genet 2008", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2570968/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Recurrent evolution and selection shape structural diversity at the amylase locus", "by": "Bolognini et al., Nature 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11485256/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Extensive copy-number variation of young genes across stickleback populations", "by": "Chain et al., PLoS Genet 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4256280/", "tag": "Gain: Black / Loss: Gray"},
+      {"title": "Population-genetic properties of differentiated human copy-number polymorphisms", "by": "Campbell et al., Am J Hum Genet 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3059424/", "tag": "Gain: Yellow / Loss: Blue"},
+      {"title": "A high-resolution copy-number variation resource for clinical and population genetics", "by": "Uddin et al., Genet Med 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4752593/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genome-wide analysis of gene dosage in 24,092 individuals estimates that 10,000 genes modulate cognitive ability", "by": "Huguet et al., Mol Psychiatry 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8953148/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Rare copy-number variants as modulators of common disease susceptibility", "by": "Auwerx et al., Genome Med 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10773105/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Primary cilia and SHH signaling impairments in human and mouse models of Parkinson's disease", "by": "Schmidt et al., Nat Commun 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9380673/", "tag": "Gain: Green / Loss: Orange"},
+      {"title": "Influences of rare copy-number variation on human complex traits", "by": "Hujoel et al., Cell 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9800003/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Mosaic chromosomal alterations in blood across ancestries using whole-genome sequencing", "by": "Jakubek et al., Nat Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10632132/", "tag": "Gain: Orange / Loss: Blue / CN-LOH: Green"},
+      {"title": "Complex mosaic structural variations in human fetal brains", "by": "Sekar et al., Genome Res 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7706730/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Mutation rates and fitness consequences of mosaic chromosomal alterations in blood", "by": "Watson et al., Nat Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10562253/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Whole genome sequencing-based copy number variations reveal novel pathways and targets in Alzheimer's disease", "by": "Ming et al., Alzheimers Dement 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9264340/", "tag": "Gain: Blue / Loss: Orange"},
+      {"title": "Determinants of mosaic chromosomal alteration fitness", "by": "Pershad et al., Nat Commun 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11076528/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Genetic drivers and clinical consequences of mosaic chromosomal alterations in 1 million individuals", "by": "Zhao et al., medRxiv 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11908284/", "tag": "Gain: Orange / Loss: Blue / CN-LOH: Green"},
+      {"title": "Structural variation across 138,134 samples in the TOPMed consortium", "by": "Jun et al., bioRxiv 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9900832/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Large Copy-Number Variants in UK Biobank Caused by Clonal Hematopoiesis May Confound Penetrance Estimates", "by": "Tuke et al., Am J Hum Genet 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7413842/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Patterns and drivers of 43,617 mosaic chromosomal alterations in blood", "by": "Tang et al., medRxiv 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12324623/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Yellow"},
+      {"title": "Identification of copy number variations through whole genome resequencing between Jiuyishan and Hyplus rabbits", "by": "Wang et al., Front Vet Sci 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12504071/", "tag": "Gain: Blue / Loss: Green"},
+      {"title": "Geography, Ancestry, Age and Sex Shape Somatic Autosomal Mosaic Chromosomal Alterations in Blood", "by": "Won Kang et al., medRxiv 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12633608/", "tag": "Gain: Green / Loss: Orange"},
+      {"title": "Mirror effect of genomic deletions and duplications on cognitive ability across the human cerebral cortex", "by": "Kumar et al., Res Sq 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12676451/", "tag": "Gain: Blue / Loss: Red"}
+    ] },
+    { group: "Hematology", items: [
+      {"title": "Frequent mutation of histone-modifying genes in non-Hodgkin lymphoma", "by": "Morin et al., Nature 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3210554/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Analysis of the coding genome of diffuse large B-cell lymphoma", "by": "Pasqualucci et al., Nat Genet 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3297422/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Inactivating mutations of acetyltransferase genes in B-cell lymphoma", "by": "Pasqualucci et al., Nature 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3271441/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Role of TP53 mutations in the origin and evolution of therapy-related acute myeloid leukaemia", "by": "Wong et al., Nature 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4403236/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The landscape of somatic mutations in infant MLL-rearranged acute lymphoblastic leukemias", "by": "Andersson et al., Nat Genet 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4553269/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Mechanisms of antigen escape from BCMA- or GPRC5D-targeted immunotherapies in multiple myeloma", "by": "Lee et al., Nat Med 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10504087/", "tag": "Gain: Blue / Loss: Pink"},
+      {"title": "Biallelic loss of BCMA as a resistance mechanism to CAR T cell therapy in a patient with multiple myeloma", "by": "Samur et al., Nat Commun 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7870932/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Genomic Profiling of Adult and Pediatric B-cell Acute Lymphoblastic Leukemia", "by": "Liu et al., EBioMedicine 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4919728/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Genetic lesions associated with chronic lymphocytic leukemia transformation to Richter syndrome", "by": "Fabbri et al., J Exp Med 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3804949/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Promiscuous MYC locus rearrangements hijack enhancers but mostly super-enhancers to dysregulate MYC expression in multiple myeloma", "by": "Affer et al., Leukemia 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4126852/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Genomic analyses reveal recurrent mutations in epigenetic modifiers and the JAK-STAT pathway in Sézary syndrome", "by": "Kiel et al., Nat Commun 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4598843/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The genomic landscape of pediatric myelodysplastic syndromes", "by": "Schwartz et al., Nat Commun 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5691144/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Whole-exome sequencing of cell-free DNA and circulating tumor cells in multiple myeloma", "by": "Manier et al., Nat Commun 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5923255/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "Clonal dynamics towards the development of venetoclax resistance in chronic lymphocytic leukemia", "by": "Herling et al., Nat Commun 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5820258/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Single-cell multi-omics identifies chronic inflammation as a driver of TP53-mutant leukemic evolution", "by": "Rodriguez-Meira et al., Nat Genet 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10484789/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Integrating genomic alterations in diffuse large B-cell lymphoma identifies new relevant pathways and potential therapeutic targets", "by": "Karube et al., Leukemia 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5843901/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genomic Classification and Individualized Prognosis in Multiple Myeloma", "by": "Maura et al., J Clin Oncol 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11095887/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The genomic and transcriptional landscape of primary central nervous system lymphoma", "by": "Radke et al., Nat Commun 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9091224/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Multiple myeloma immunoglobulin lambda translocations portend poor prognosis", "by": "Barwick et al., Nat Commun 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6478743/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Type II enteropathy-associated T-cell lymphoma features a unique genomic profile with highly recurrent SETD2 alterations", "by": "Roberti et al., Nat Commun 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5023950/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Whole-genome sequencing reveals progressive versus stable myeloma precursor conditions as two distinct entities", "by": "Oben et al., Nat Commun 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7994386/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Genomic and transcriptomic changes complement each other in the pathogenesis of sporadic Burkitt lymphoma", "by": "López et al., Nat Commun 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6440956/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "A new genomic framework to categorize pediatric acute myeloid leukemia", "by": "Umeda et al., Nat Genet 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10864188/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Revealing the impact of structural variants in multiple myeloma", "by": "Rustad et al., Blood Cancer Discov 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7774871/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Aggressive natural killer-cell leukemia mutational landscape and drug profiling highlight JAK-STAT signaling as therapeutic target", "by": "Dufva et al., Nat Commun 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5908809/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comprehensive molecular profiling of multiple myeloma identifies refined copy number and expression subtypes", "by": "Skerget et al., Nat Genet 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11387199/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Epstein-Barr virus-associated primary nodal T/NK-cell lymphoma shows a distinct molecular signature and copy number changes", "by": "Ng et al., Haematologica 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5792272/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Subclonal evolution in disease progression from MGUS/SMM to multiple myeloma is characterised by clonal stability", "by": "Dutta et al., Leukemia 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6365384/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Optical genome mapping in acute myeloid leukemia: a multicenter evaluation", "by": "Levy et al., Blood Adv 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10119592/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genome-wide analysis of pediatric-type follicular lymphoma reveals low genetic complexity and recurrent alterations of TNFRSF14 gene", "by": "Schmidt et al., Blood 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5000845/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "The genetic heterogeneity and drug resistance mechanisms of relapsed refractory multiple myeloma", "by": "Vo et al., Nat Commun 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9243087/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Genomic and transcriptomic profiling reveals distinct molecular subsets associated with outcomes in mantle cell lymphoma", "by": "Yi et al., J Clin Invest 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8803323/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Burkitt-like lymphoma with 11q aberration: a germinal center-derived lymphoma genetically unrelated to Burkitt lymphoma", "by": "Gonzalez-Farre et al., Haematologica 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6717587/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Follicular lymphoma t(14;18)-negative is genetically a heterogeneous disease", "by": "Nann et al., Blood Adv 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7686888/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "MAPK and JAK-STAT pathways dysregulation in plasmablastic lymphoma", "by": "Ramis-Zaldivar et al., Haematologica 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8485662/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "Accurate detection of uniparental disomy and microdeletions by SNP array analysis in myelodysplastic syndromes with normal cytogenetics", "by": "Heinrichs et al., Leukemia 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2950785/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Resolving therapy resistance mechanisms in multiple myeloma by multiomics subclone analysis", "by": "Poos et al., Blood 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10733835/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "ATM-deficient thymic lymphoma is associated with aberrant tcrd rearrangement and gene amplification", "by": "Zha et al., J Exp Med 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2901073/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "The molecular hallmarks of primary and secondary vitreoretinal lymphoma", "by": "Bonzheim et al., Blood Adv 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8905692/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "Lymphoblastoid cell line with B1 cell characteristics established from a chronic lymphocytic leukemia clone by in vitro EBV infection", "by": "Rosén et al., Oncoimmunology 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3376971/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Genetic landscape of T- and NK-cell post-transplant lymphoproliferative disorders", "by": "Margolskee et al., Oncotarget 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5122338/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Green"},
+      {"title": "Array-based karyotyping for prognostic assessment in chronic lymphocytic leukemia: performance comparison of Affymetrix 10K2.0, 250K Nsp, and SNP6.0 arrays", "by": "Hagenkord et al., J Mol Diagn 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2871725/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Blue"},
+      {"title": "The location of the t(4;14) translocation breakpoint within the NSD2 gene identifies a subset of patients with high-risk NDMM", "by": "Stong et al., Blood 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10163314/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "A unifying hypothesis for PNMZL and PTFL: morphological variants with a common molecular profile", "by": "Salmeron-Villalobos et al., Blood Adv 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9631662/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "Optical genome mapping refines cytogenetic diagnostics, prognostic stratification and provides new molecular insights in adult MDS/AML patients", "by": "Balducci et al., Blood Cancer J 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9440217/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Whole-genome optical mapping of bone-marrow myeloma cells reveals association of extramedullary multiple myeloma with chromosome 1 abnormalities", "by": "Kriegova et al., Sci Rep 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8289962/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genomic landscape of TP53-mutated myeloid malignancies", "by": "Abel et al., Blood Adv 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10425686/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Unraveling the genetics of transformed splenic marginal zone lymphoma", "by": "Grau et al., Blood Adv 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10368783/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Yellow"},
+      {"title": "Integration of microarray analysis into the clinical diagnosis of hematological malignancies: How much can we improve cytogenetic testing?", "by": "Peterson et al., Oncotarget 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4662459/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Optical Genome Mapping Reveals the Complex Genetic Landscape of Myeloma", "by": "Giguère et al., Cancers (Basel) 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10571866/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Genomic characterization of AML with aberrations of chromosome 7: a multinational cohort of 519 patients", "by": "Halik et al., J Hematol Oncol 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11331663/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Detectable clonal mosaicism in blood as a biomarker of cancer risk in Fanconi anemia", "by": "Reina-Castillón et al., Blood Adv 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5744036/", "tag": "Gain: Purple / Loss: Red"},
+      {"title": "Analysis of SNP Array Abnormalities in Patients with DE NOVO Acute Myeloid Leukemia with Normal Karyotype", "by": "Ibáñez et al., Sci Rep 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7125150/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Green"},
+      {"title": "Chromothripsis-associated chromosome 21 amplification orchestrates transformation to blast-phase MPN through targetable overexpression of DYRK1A", "by": "Brierley et al., Nat Genet 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12165854/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Genomic and clinical characterization of early T-cell precursor lymphoblastic lymphoma", "by": "Xu et al., Blood Adv 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8341356/", "tag": "colors unclear"},
+      {"title": "DNA Copy Number Alterations and Copy Neutral Loss of Heterozygosity in Adult Ph-Negative Acute B-Lymphoblastic Leukemia: Focus on the Genes Involved", "by": "Risinskaya et al., Int J Mol Sci 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10744257/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Copy Number Changes and Allele Distribution Patterns of Chromosome 21 in B Cell Precursor Acute Lymphoblastic Leukemia", "by": "Abbasi et al., Cancers (Basel) 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8465600/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Single-cell analysis of neoplastic plasma cells identifies myeloma pathobiology mediators and potential targets", "by": "Moreno Rueda et al., Cell Rep Med 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11866523/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Loss of Heterozygosity in the Tumor DNA of De Novo Diagnosed Patients Is Associated with Poor Outcome for B-ALL but Not for T-ALL", "by": "Risinskaya et al., Genes (Basel) 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8952291/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "Common origin and somatic mutation patterns of composite lymphomas and leukemias", "by": "Berg et al., Leukemia 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12310529/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Single-nucleotide polymorphism array-based karyotyping of acute promyelocytic leukemia", "by": "Gómez-Seguí et al., PLoS One 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4069034/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Green"},
+      {"title": "<i>PSG</i> and Other Candidate Genes as Potential Biomarkers of Therapy Resistance in B-ALL: Insights from Chromosomal Microarray Analysis and Machine Learning", "by": "Surimova et al., Int J Mol Sci 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12347871/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"}
+    ] },
+    { group: "Tools", items: [
+      {"title": "Integrative Genomics Viewer (IGV): high-performance genomics data visualization and exploration", "by": "Thorvaldsdóttir et al., Brief Bioinform 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3603213/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "GISTIC2.0 facilitates sensitive and confident localization of the targets of focal somatic copy-number alteration in human cancers", "by": "Mermel et al., Genome Biol 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3218867/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "FACETS: allele-specific copy number and clonal heterogeneity analysis tool for high-throughput DNA sequencing", "by": "Shen et al., Nucleic Acids Res 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5027494/", "tag": "CN-LOH: Black"},
+      {"title": "Control-FREEC: a tool for assessing copy number and allelic content using next-generation sequencing data", "by": "Boeva et al., Bioinformatics 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3268243/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Signatures of copy number alterations in human cancer", "by": "Steele et al., Nature 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9242861/", "tag": "CN-LOH: Blue"},
+      {"title": "EXCAVATOR: detecting copy number variants from whole-exome sequencing data", "by": "Magi et al., Genome Biol 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4053953/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "OmicCircos: A Simple-to-Use R Package for the Circular Visualization of Multidimensional Omics Data", "by": "Hu et al., Cancer Inform 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3921174/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "RTCGAToolbox: a new tool for exporting TCGA Firehose data", "by": "Samur et al., PLoS One 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4152273/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Detecting Liver Cancer Using Cell-Free DNA Fragmentomes", "by": "Foda et al., Cancer Discov 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9975663/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comparison of variations detection between whole-genome amplification methods used in single-cell resequencing", "by": "Hou et al., Gigascience 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4527218/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Detecting Genetic Mosaicism in Cultures of Human Pluripotent Stem Cells", "by": "Baker et al., Stem Cell Reports 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5106530/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Copy number signature analysis tool and its application in prostate cancer reveals distinct mutational processes and clinical outcomes", "by": "Wang et al., PLoS Genet 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8121287/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Rapid pathway prototyping and engineering using in vitro and in vivo synthetic genome SCRaMbLE-in methods", "by": "Liu et al., Nat Commun 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5964202/", "tag": "Gain: Orange / Loss: Gray"},
+      {"title": "Cross-laboratory validation of the OncoScan® FFPE Assay, a multiplex tool for whole genome tumour profiling", "by": "Foster et al., BMC Med Genomics 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4342810/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "scONE-seq: A single-cell multi-omics method enables simultaneous dissection of phenotype and genotype heterogeneity from frozen tumors", "by": "Yu et al., Sci Adv 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9812385/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "CNApp, a tool for the quantification of copy number alterations and integrative analysis revealing clinical implications", "by": "Franch-Expósito et al., Elife 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7010409/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "A framework to identify contributing genes in patients with Phelan-McDermid syndrome", "by": "Tabet et al., NPJ Genom Med 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5677962/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Effects of Integrating and Non-Integrating Reprogramming Methods on Copy Number Variation and Genomic Stability of Human Induced Pluripotent Stem Cells", "by": "Kang et al., PLoS One 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4488894/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "VisCap: inference and visualization of germ-line copy-number variants from targeted clinical sequencing data", "by": "Pugh et al., Genet Med 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4940431/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comprehensive performance comparison of high-resolution array platforms for genome-wide Copy Number Variation (CNV) analysis in humans", "by": "Haraksingh et al., BMC Genomics 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5402652/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "A single cell level based method for copy number variation analysis by low coverage massively parallel sequencing", "by": "Zhang et al., PLoS One 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3553135/", "tag": "Gain: Green / Loss: Red"},
+      {"title": "Performance of four modern whole genome amplification methods for copy number variant detection in single cells", "by": "Deleye et al., Sci Rep 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5469777/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Multimodal analysis of cfDNA methylomes for early detecting esophageal squamous cell carcinoma and precancerous lesions", "by": "Liu et al., Nat Commun 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11065998/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "ViVar: a comprehensive platform for the analysis and visualization of structural genomic variation", "by": "Sante et al., PLoS One 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4264741/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "A gene signature based method for identifying subtypes and subtype-specific drivers in cancer with an application to medulloblastoma", "by": "Chen et al., BMC Bioinformatics 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3820164/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "An integrative deep learning framework for classifying molecular subtypes of breast cancer", "by": "Mohaiminul Islam et al., Comput Struct Biotechnol J 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7473884/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Allele-specific copy number profiling by next-generation DNA sequencing", "by": "Chen et al., Nucleic Acids Res 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4344483/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "R-Gada: a fast and flexible pipeline for copy number analysis in association studies", "by": "Pique-Regi et al., BMC Bioinformatics 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2915992/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "iCopyDAV: Integrated platform for copy number variations-Detection, annotation and visualization", "by": "Dharanipragada et al., PLoS One 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5886540/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Copy number variation in plasma as a tool for lung cancer prediction using Extreme Gradient Boosting (XGBoost) classifier", "by": "Yu et al., Thorac Cancer 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6938748/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Evaluation of somatic copy number estimation tools for whole-exome sequencing data", "by": "Nam et al., Brief Bioinform 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6283367/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "SV-plaudit: A cloud-based framework for manually curating thousands of structural variants", "by": "Belyeu et al., Gigascience 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6030999/", "tag": "Gain: Red / Loss: Black"},
+      {"title": "Novel Immune Infiltrating Cell Signature Based on Cell Pair Algorithm Is a Prognostic Marker in Cancer", "by": "Zhang et al., Front Immunol 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8476752/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Oviz-Bio: a web-based platform for interactive cancer genomics data visualization", "by": "Jia et al., Nucleic Acids Res 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7319551/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Methods and challenges in timing chromosomal abnormalities within cancer samples", "by": "Purdom et al., Bioinformatics 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3842754/", "tag": "CN-LOH: Red"},
+      {"title": "Low-pass genome sequencing-based detection of absence of heterozygosity: validation in clinical cytogenetics", "by": "Dong et al., Genet Med 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8522200/", "tag": "CN-LOH: Green"},
+      {"title": "MesKit: a tool kit for dissecting cancer evolution of multi-region tumor biopsies through somatic alterations", "by": "Liu et al., Gigascience 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8138830/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "STmut: a framework for visualizing somatic alterations in spatial transcriptomics data of cancer", "by": "Chen et al., Genome Biol 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10688493/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Architecting the metabolic reprogramming survival risk framework in LUAD through single-cell landscape analysis: three-stage ensemble learning with genetic algorithm optimization", "by": "Sun et al., J Transl Med 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11017668/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "A Deep Learning Approach for Detecting Copy Number Variation in Next-Generation Sequencing Data", "by": "Hill et al., G3 (Bethesda) 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6829143/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "ReConPlot: an R package for the visualization and interpretation of genomic rearrangements", "by": "Espejo Valle-Inclán et al., Bioinformatics 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10710371/", "tag": "Gain: Blue / Loss: Orange"},
+      {"title": "Gene-based comparative analysis of tools for estimating copy number alterations using whole-exome sequencing data", "by": "Kim et al., Oncotarget 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5432334/", "tag": "Gain: Black / Loss: Gray"},
+      {"title": "Figeno: multi-region genomic figures with long-read support", "by": "Sollier et al., Bioinformatics 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11184262/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Detecting and quantifying clonal selection in somatic stem cells", "by": "Körber et al., Nat Genet 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12283403/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Improvement of large copy number variant detection by whole genome nanopore sequencing", "by": "Cuenca-Guardiola et al., J Adv Res 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10403694/", "tag": "Gain: Yellow / Loss: Green"},
+      {"title": "CNViz: An R/Shiny Application for Interactive Copy Number Variant Visualization in Cancer", "by": "Ramesh et al., J Pathol Inform 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8888957/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Green"},
+      {"title": "JAX-CNV: A Whole-genome Sequencing-based Algorithm for Copy Number Detection at Clinical Grade Level", "by": "Lee et al., Genomics Proteomics Bioinformatics 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10225484/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Automatized detection of uniparental disomies in a large cohort", "by": "Moch et al., Hum Genet 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11303498/", "tag": "CN-LOH: Orange"},
+      {"title": "Omics-informed CNV calls reduce false-positive rates and improve power for CNV-trait associations", "by": "Lepamets et al., HGG Adv 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9399386/", "tag": "Gain: Blue / Loss: Yellow"},
+      {"title": "CNETML: maximum likelihood inference of phylogeny from copy number profiles of multiple samples", "by": "Lu et al., Genome Biol 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10283241/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "ClinCNV: novel method for allele-specific somatic copy-number alterations detection", "by": "Demidov et al., bioRxiv 2019", "url": "https://doi.org/10.1101/837971", "tag": "Gain: Blue / Loss: Red / CN-LOH: Green"},
+      {"title": "Single-cell multiplex approaches deeply map ON-target CRISPR-genotoxicity and reveal its mitigation by palbociclib and long-term engraftment", "by": "Boutin et al., Nat Commun 2026", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12881610/", "tag": "CN-LOH: Pink"},
+      {"title": "High-throughput mapping of spontaneous mitotic crossover and genome instability events with sci-L3-Strand-seq", "by": "Chovanec et al., Nucleic Acids Res 2026", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12895072/", "tag": "CN-LOH: Pink"},
+      {"title": "Comparison of the copy-neutral loss of heterozygosity identified from whole-exome sequencing data using three different tools", "by": "Lee et al., Genomics Inform 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9001996/", "tag": "CN-LOH: Orange"},
+      {"title": "Tumor ploidy determination in low-pass whole genome sequencing and allelic copy number visualization using the Constellation Plot", "by": "Johnson et al., Genome Biol 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12090563/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Purple"},
+      {"title": "CCNV: a user-friendly R package enabling large-scale cumulative copy number variation analyses of DNA methylation data", "by": "Gocke et al., BMC Bioinformatics 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12459049/", "tag": "Gain: Red / Loss: Blue"}
+    ] },
+    { group: "Cancer", items: [
+      {"title": "Comprehensive molecular portraits of human breast tumours", "by": "Cancer Genome Atlas et al., Nature 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3465532/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comprehensive molecular characterization of human colon and rectal cancer", "by": "Cancer Genome Atlas et al., Nature 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3401966/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The genomic and transcriptomic architecture of 2,000 breast tumours reveals novel subgroups", "by": "Curtis et al., Nature 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3440846/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The consensus molecular subtypes of colorectal cancer", "by": "Guinney et al., Nat Med 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4636487/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The landscape of somatic copy-number alteration across human cancers", "by": "Beroukhim et al., Nature 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2826709/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comprehensive molecular characterization of clear cell renal cell carcinoma", "by": "Cancer Genome Atlas Research et al., Nature 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3771322/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Pan-cancer analysis of whole genomes", "by": "ICGC/TCGA Pan-Cancer Analysis of Whole Genomes et al., Nature 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7025898/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Landscape of somatic mutations in 560 breast cancer whole-genome sequences", "by": "Nik-Zainal et al., Nature 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4910866/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "COSMIC: exploring the world's knowledge of somatic mutations in human cancer", "by": "Forbes et al., Nucleic Acids Res 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4383913/", "tag": "Gain: Pink / Loss: Blue"},
+      {"title": "Integrated genomic characterization of oesophageal carcinoma", "by": "Cancer Genome Atlas Research et al., Nature 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5651175/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Proteogenomics connects somatic mutations to signalling in breast cancer", "by": "Mertins et al., Nature 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5102256/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The somatic mutation profiles of 2,433 breast cancers refines their genomic and transcriptomic landscapes", "by": "Pereira et al., Nat Commun 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4866047/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Functional genomics reveal that the serine synthesis pathway is essential in breast cancer", "by": "Possemato et al., Nature 2011", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3353325/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Chromosomal instability drives metastasis through a cytosolic DNA response", "by": "Bakhoum et al., Nature 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5785464/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Integrated genomic and molecular characterization of cervical cancer", "by": "Cancer Genome Atlas Research et al., Nature 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5354998/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Emerging landscape of oncogenic signatures across human cancers", "by": "Ciriello et al., Nat Genet 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4320046/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The genetic landscape of high-risk neuroblastoma", "by": "Pugh et al., Nat Genet 2013", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3682833/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Integrated Molecular Meta-Analysis of 1,000 Pediatric High-Grade and Diffuse Intrinsic Pontine Glioma", "by": "Mackay et al., Cancer Cell 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5637314/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Pan-cancer whole-genome analyses of metastatic solid tumours", "by": "Priestley et al., Nature 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6872491/", "tag": "Gain: Black / Loss: Red"},
+      {"title": "Genomic and Molecular Landscape of DNA Damage Repair Deficiency across The Cancer Genome Atlas", "by": "Knijnenburg et al., Cell Rep 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5961503/", "tag": "Gain: Purple / Loss: Blue"},
+      {"title": "Single-cell profiling of tumor heterogeneity and the microenvironment in advanced non-small cell lung cancer", "by": "Wu et al., Nat Commun 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8100173/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "A single-cell RNA expression atlas of normal, preneoplastic and tumorigenic states in the human breast", "by": "Pal et al., EMBO J 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8167363/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Detection and characterization of lung cancer using cell-free DNA fragmentomes", "by": "Mathios et al., Nat Commun 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8379179/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "A human breast cancer-derived xenograft and organoid platform for drug discovery and precision oncology", "by": "Guillen et al., Nat Cancer 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8882468/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Tracking early lung cancer metastatic dissemination in TRACERx using ctDNA", "by": "Abbosh et al., Nature 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7614605/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Pervasive chromosomal instability and karyotype order in tumour evolution", "by": "Watkins et al., Nature 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7611706/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comprehensive analysis of spatial architecture in primary liver cancer", "by": "Wu et al., Sci Adv 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8683021/", "tag": "Gain: Red / Loss: Green"},
+      {"title": "The evolution of lung cancer and impact of subclonal selection in TRACERx", "by": "Frankell et al., Nature 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10115649/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Cross-species genomics matches driver mutations and cell compartments to model ependymoma", "by": "Johnson et al., Nature 2010", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2912966/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Pan-cancer whole-genome comparison of primary and metastatic solid tumours", "by": "Martínez-Jiménez et al., Nature 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10247378/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Tumour heterogeneity and intercellular networks of nasopharyngeal carcinoma at single cell resolution", "by": "Liu et al., Nat Commun 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7854640/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Single-cell multimodal glioma analyses identify epigenetic regulators of cellular plasticity and environmental stress response", "by": "Johnson et al., Nat Genet 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8570135/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "The evolution of non-small cell lung cancer metastases in TRACERx", "by": "Al Bakir et al., Nature 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10115651/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Clonal evolution of chemotherapy-resistant urothelial carcinoma", "by": "Faltas et al., Nat Genet 2016", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5549141/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Targeted massively parallel sequencing of angiosarcomas reveals frequent activation of the mitogen activated protein kinase pathway", "by": "Murali et al., Oncotarget 2015", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4742160/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "RB1 gene inactivation by chromothripsis in human retinoblastoma", "by": "McEvoy et al., Oncotarget 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3964219/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Comparative genomics of esophageal adenocarcinoma and squamous cell carcinoma", "by": "Bandla et al., Ann Thorac Surg 2012", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3401935/", "tag": "colors unclear"},
+      {"title": "Chromosomal amplifications, 3q gain and deletions of 2q33-q37 are the frequent genetic changes in cervical carcinoma", "by": "Rao et al., BMC Cancer 2004", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC356916/", "tag": "colors unclear"},
+      {"title": "Comparative genomic analysis of primary and synchronous metastatic colorectal cancers", "by": "Lee et al., PLoS One 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3944022/", "tag": "CN-LOH: Brown"},
+      {"title": "B2M overexpression correlates with malignancy and immune signatures in human gliomas", "by": "Zhang et al., Sci Rep 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7930032/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Profiling of Circulating Free DNA Using Targeted and Genome-wide Sequencing in Patients with SCLC", "by": "Mohan et al., J Thorac Oncol 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7001105/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Chromosomal alterations during lymphatic and liver metastasis formation of colorectal cancer", "by": "Knösel et al., Neoplasia 2004", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1508628/", "tag": "colors unclear"},
+      {"title": "Kras oncogene ablation prevents resistance in advanced lung adenocarcinomas", "by": "Salmón et al., J Clin Invest 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10065067/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Ongoing genome doubling shapes evolvability and immunity in ovarian cancer", "by": "McPherson et al., Nature 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12390843/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Molecular Changes in Retinoblastoma beyond <i>RB1</i>: Findings from Next-Generation Sequencing", "by": "Francis et al., Cancers (Basel) 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7796332/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Multi-omics analysis of primary glioblastoma cell lines shows recapitulation of pivotal molecular features of parental tumors", "by": "Rosenberg et al., Neuro Oncol 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5463853/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Structural rearrangements generate cell-specific, gene-independent CRISPR-Cas9 loss of fitness effects", "by": "Gonçalves et al., Genome Biol 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6362594/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Impact of chromosomal instability on colorectal cancer progression and outcome", "by": "Orsetti et al., BMC Cancer 2014", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4233623/", "tag": "colors unclear"},
+      {"title": "Impact of extracellular matrix stiffness on genomic heterogeneity in MYCN-amplified neuroblastoma cell line", "by": "López-Carrasco et al., J Exp Clin Cancer Res 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7592549/", "tag": "Gain: Blue / Loss: Red / CN-LOH: Green"},
+      {"title": "Detecting single DNA copy number variations in complex genomes using one nanogram of starting DNA and BAC-array CGH", "by": "Guillaud-Bataille et al., Nucleic Acids Res 2004", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC506828/", "tag": "colors unclear"},
+      {"title": "A Custom DNA-Based NGS Panel for the Molecular Characterization of Patients With Diffuse Gliomas: Diagnostic and Therapeutic Applications", "by": "Tirrò et al., Front Oncol 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8969903/", "tag": "Gain: Blue / Loss: Orange"},
+      {"title": "Prevalence of copy-number neutral LOH in glioblastomas revealed by genomewide analysis of laser-microdissected tissues", "by": "Kuga et al., Neuro Oncol 2008", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2719013/", "tag": "Gain: Red / Loss: Purple / CN-LOH: Gray"},
+      {"title": "Single-cell analysis of copy-number alterations in serous ovarian cancer reveals substantial heterogeneity in both low- and high-grade tumors", "by": "Kumar et al., Cell Cycle 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7714496/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Identification of genomic aberrations associated with lymph node metastasis in diffuse-type gastric cancer", "by": "Choi et al., Exp Mol Med 2018", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5938030/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Whole genome sequencing refines stratification and therapy of patients with clear cell renal cell carcinoma", "by": "Culliford et al., Nat Commun 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11250826/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Joint single-cell genetic and transcriptomic analysis reveal pre-malignant SCP-like subclones in human neuroblastoma", "by": "Olsen et al., Mol Cancer 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11365129/", "tag": "Gain: Red / CN-LOH: Green"},
+      {"title": "Recurrent Somatic Chromosomal Abnormalities in Relapsed Extraocular Retinoblastoma", "by": "Aschero et al., Cancers (Basel) 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7915502/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Molecular networks of hepatoblastoma predisposition and oncogenesis in Beckwith-Wiedemann syndrome", "by": "Sobel Naveh et al., Hepatol Commun 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9315120/", "tag": "Gain: Blue / Loss: Orange"},
+      {"title": "Glioblastoma with adipocyte-like tumor cell differentiation--histological and molecular features of a rare differentiation pattern", "by": "Rickert et al., Brain Pathol 2009", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8094827/", "tag": "colors unclear"},
+      {"title": "Cancer predisposition signaling in Beckwith-Wiedemann Syndrome drives Wilms tumor development", "by": "Nirgude et al., Br J Cancer 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10876704/", "tag": "Gain: Black / Loss: Red"},
+      {"title": "Identification of genetic variations associated with drug resistance in non-small cell lung cancer patients undergoing systemic treatment", "by": "Luo et al., Brief Bioinform 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8574960/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Molecular alterations in colorectal adenomas and intramucosal adenocarcinomas defined by high-density single-nucleotide polymorphism arrays", "by": "Eizuka et al., J Gastroenterol 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5666076/", "tag": "CN-LOH: Gray"},
+      {"title": "Pan cancer patterns of allelic imbalance from chromosomal alterations in 33 tumor types", "by": "Sivakumar et al., Genetics 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8045738/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Quantitative analysis of somatically acquired and constitutive uniparental disomy in gastrointestinal cancers", "by": "Torabi et al., Int J Cancer 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6635747/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Optical genome and epigenome mapping of clear cell renal cell carcinoma", "by": "Margalit et al., NAR Cancer 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11886815/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Whole-genome and transcriptome analysis of advanced adrenocortical cancer highlights multiple alterations affecting epigenome and DNA repair pathways", "by": "Lavoie et al., Cold Spring Harb Mol Case Stud 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9059790/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Establishment and Comprehensive Characterization of a Novel Preclinical Platform of Metastatic Retinoblastoma for Therapeutic Developments", "by": "Zugbi et al., Invest Ophthalmol Vis Sci 2023", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10741097/", "tag": "CN-LOH: Gray"},
+      {"title": "Low-amplitude copy number gains shape cancer through known and novel oncogenes with associated therapeutic vulnerabilities", "by": "Eleveld et al., Nucleic Acids Res 2025", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12282949/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Copy number alterations and epithelial‑mesenchymal transition genes in diffuse and intestinal gastric cancers in Mexican patients", "by": "Larios-Serrato et al., Mol Med Rep 2022", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8985205/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Tumour Genome Characterization of a Rare Case of Pulmonary Enteric Adenocarcinoma and Prior Colon Adenocarcinoma", "by": "Smyth et al., J Pers Med 2021", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8398793/", "tag": "Gain: Red / Loss: Blue"},
+      {"title": "Gain-Type Aneuploidies Influence the Burden of Selective Long Non-Coding Transcripts in Colorectal Cancer", "by": "Scuderi et al., Int J Mol Sci 2024", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11122260/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "DNA copy number patterns reveal prognostic markers and elucidate mechanisms of evolution in IDH-mutant astrocytoma", "by": "Drucker et al., Neuro Oncol 2026", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13051352/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "The non-random landscape of somatically-acquired uniparental disomy in cancer", "by": "Erola et al., Oncotarget 2019", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6592296/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Age-associated epigenomic heterogeneity in papillary tumors of the pineal region: a multicenter YoungNOA investigation", "by": "Lazaridis et al., Acta Neuropathol Commun 2026", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13525666/", "tag": "Gain: Orange / Loss: Blue"},
+      {"title": "Preliminary evidence for the integration of CNAs, CN-LOH and mutational profiles into the prognostic stratification of elderly patients with &lt;i&gt;NPM1&lt;/i&gt;-mutated acute myeloid leukemia", "by": "Gao et al., Oncol Lett 2026", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12964181/", "tag": "Gain: Red / Loss: Blue / CN-LOH: Green"},
+      {"title": "Identification of Malignant Peripheral Nerve Sheath Tumor subtypes with distinct genomic identities", "by": "Magallón-Lorenz et al., bioRxiv 2026", "url": "https://doi.org/10.64898/2026.03.31.715523", "tag": "CN-LOH: Gray"}
+    ] },
+    { group: "Software and guidelines", items: [
+      {"title": "UCSC Genome Browser / ClinGen Dosage Track", "by": "", "url": "https://genome.ucsc.edu/cgi-bin/hgTrackUi?g=dosageSensitivity", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "NCBI Sequence Viewer (dbVar SSV Legends)", "by": "", "url": "https://www.ncbi.nlm.nih.gov/tools/sviewer/legends/", "tag": "Gain: Blue / Loss: Red"},
+      {"title": "Illumina DRAGEN v4.3 CNV Output Docs", "by": "", "url": "https://help.dragen.illumina.com/dragen-v4.3/product-guide/dragen-v4.3/dragen-dna-pipeline/cnv-calling/cnv-output", "tag": "Software"},
+      {"title": "ACGS Best Practice Guidelines for CNV/SV WGS", "by": "", "url": "https://www.acgs.uk.com/media/12946/guidelines-for-cnv-and-sv-analysis-from-wgs-data-final-v12.pdf", "tag": "Guideline"},
+      {"title": "Nature Colorblind-Safe Figure Guidance", "by": "", "url": "https://www.nature.com/nature-portfolio/for-authors/initial-submission", "tag": "Guideline"}
+    ] }
+  ];
+
+  // One tab per field; each shows its five most cited papers until "Show all".
+  function renderReferences() {
+    const tabs = $('refTabs'), panel = $('refPanel');
+    const open = new Set();
+    let cur = 0;
+    const draw = () => {
+      const sec = REFERENCES[cur], all = open.has(cur);
+      [...tabs.children].forEach((b, i) => { b.setAttribute('aria-selected', i === cur); b.tabIndex = i === cur ? 0 : -1; });
+      panel.setAttribute('aria-labelledby', 'refTab' + cur);
+      panel.innerHTML = '<ul class="ref-list">' + sec.items.slice(0, all ? undefined : 5).map(it =>
+        `<li class="ref-item"><span><a href="${it.url}" target="_blank" rel="noopener noreferrer">${it.title}</a> <span class="ref-tag">${it.by}</span></span><span class="ref-tag">${it.tag}</span></li>`).join('') + '</ul>';
+      if (sec.items.length > 5) {
+        const b = document.createElement('button');
+        b.className = 'quiet';
+        b.textContent = all ? 'Show top 5' : `Show all ${sec.items.length}`;
+        b.addEventListener('click', () => { all ? open.delete(cur) : open.add(cur); draw(); panel.querySelector('button').focus({ preventScroll: true }); });
+        panel.appendChild(b);
+      }
+    };
+    REFERENCES.forEach((sec, i) => {
+      const b = document.createElement('button');
+      b.id = 'refTab' + i;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', 'refPanel');
+      b.innerHTML = `${sec.group} <span>${sec.items.length}</span>`;
+      b.addEventListener('click', () => { cur = i; draw(); });
+      tabs.appendChild(b);
+    });
+    tabs.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      cur = (cur + step + REFERENCES.length) % REFERENCES.length;
+      draw();
+      tabs.children[cur].focus();
+    });
+    draw();
+  }
+
+  /* =========================================================
+     INIT
+     ========================================================= */
+  window.addEventListener('load', () => {
+    drawChrom();
+    renderPlot1();
+    renderPlot2();
+    renderPlot3();
+    renderPlot4();
+    drawSandbox();
+    updateVerdict();
+    renderReferences();
+  });
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a0e008837ff544c382a3ed7d5fece493"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
